@@ -10,6 +10,19 @@ import {
 } from "lucide-react";
 import { apiService } from "@/lib/api";
 
+const FALLBACK_IMGS: Record<string, string> = {
+  interiors: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+  outdoors:  "https://images.unsplash.com/photo-1590073844006-33379778ae09?auto=format&fit=crop&w=800&q=80",
+  kitchen:   "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80",
+};
+
+function getImgFallback(tag?: string) {
+  const t = (tag || "").toLowerCase();
+  if (t === "outdoors") return FALLBACK_IMGS.outdoors;
+  if (t === "kitchen")  return FALLBACK_IMGS.kitchen;
+  return FALLBACK_IMGS.interiors;
+}
+
 const iconMap: Record<string, any> = {
   Sofa,
   TreePine,
@@ -91,7 +104,8 @@ function ServicesPageContent() {
               tagline: s.tagline || "",
               desc: s.desc || s.description || "",
               features: featArr,
-              img: s.img || s.image || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+              img: (s.img || s.image || "").trim() || getImgFallback(s.tag),
+              images: Array.isArray(s.images) ? s.images : [],
             };
           });
 
@@ -215,7 +229,16 @@ function ServicesPageContent() {
                 >
                   {/* Image */}
                   <div className="rounded-3xl overflow-hidden shadow-xl mb-10 aspect-[16/9] max-h-[320px] sm:max-h-[360px] lg:max-h-[400px] w-full border-2 border-white">
-                    <img src={current.img} alt={current.title} className="w-full h-full object-cover" />
+                    <img
+                      src={current.img}
+                      alt={current.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        target.onerror = null;
+                        target.src = getImgFallback(current.tag);
+                      }}
+                    />
                   </div>
 
                   {/* Badge + heading */}

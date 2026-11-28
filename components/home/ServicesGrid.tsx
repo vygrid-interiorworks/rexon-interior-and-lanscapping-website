@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Sofa, ChefHat, TreePine, Paintbrush, Layers, Flower2,
   Lightbulb, Hammer, BrickWall, Droplets, ArrowRight, Leaf
@@ -73,18 +73,8 @@ const cardVariants = {
 
 export default function ServicesGrid() {
   const [services, setServices] = useState<any[]>([]);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    
     const loadServicesData = async () => {
       try {
         const fetched = await apiService.getServices();
@@ -112,8 +102,6 @@ export default function ServicesGrid() {
       }
     };
     loadServicesData();
-
-    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
   // Determine optimal responsive grid class based on service count
@@ -165,20 +153,17 @@ export default function ServicesGrid() {
           className={`grid gap-8 ${getGridColsClass()}`}
         >
           {services.map((service, index) => {
-            const isExtra = index >= 4;
             const Icon = iconMap[service.icon] || Sofa;
-            const shouldShow = !isExtra || isExpanded || !isMobile || !mounted;
             const formattedIndex = (index + 1).toString().padStart(2, "0");
 
             return (
-              <AnimatePresence key={service.slug || service.id || index} initial={false}>
-                {shouldShow && (
-                  <motion.div
-                    variants={cardVariants}
-                    whileHover={{ y: -8 }}
-                    transition={{ duration: 0.3, ease: "easeOut" }}
-                    className="group bg-white rounded-[24px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative"
-                  >
+              <motion.div
+                key={service.slug || service.id || index}
+                variants={cardVariants}
+                whileHover={{ y: -8 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="group bg-white rounded-[24px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative"
+              >
                     {/* Top Image Block */}
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100 border-b border-[#DCE8CC]/50">
                       <img
@@ -236,9 +221,7 @@ export default function ServicesGrid() {
                       className="absolute inset-0 z-30 focus:outline-none"
                       aria-label={`View ${service.title} details`}
                     />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              </motion.div>
             );
           })}
         </motion.div>
@@ -251,23 +234,13 @@ export default function ServicesGrid() {
           transition={{ delay: 0.3, duration: 0.6 }}
           className="text-center mt-16"
         >
-          {mounted && isMobile && services.length > 4 ? (
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#2B2C2E] hover:bg-[#1A1A1B] text-white font-medium rounded-full text-sm tracking-wider transition-all duration-300 shadow-md hover:shadow-lg focus:outline-none cursor-pointer"
-            >
-              {isExpanded ? "Show Less" : "View All Services"}
-              <ArrowRight className="w-4 h-4 text-[#7CB342]" />
-            </button>
-          ) : (
-            <Link
-              href="/services"
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#2B2C2E] hover:bg-[#1A1A1B] text-white font-medium rounded-full text-sm tracking-wider transition-all duration-300 shadow-md hover:shadow-lg"
-            >
-              View All Services
-              <ArrowRight className="w-4 h-4 text-[#7CB342]" />
-            </Link>
-          )}
+          <Link
+            href="/services"
+            className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#2B2C2E] hover:bg-[#1A1A1B] text-white font-medium rounded-full text-sm tracking-wider transition-all duration-300 shadow-md hover:shadow-lg"
+          >
+            View All Services
+            <ArrowRight className="w-4 h-4 text-[#7CB342]" />
+          </Link>
         </motion.div>
       </div>
     </section>

@@ -696,7 +696,7 @@ export default function AdminDashboardPage() {
       });
       setGallery((prev) => [added, ...prev]);
       alert("Gallery item published successfully!");
-      setNewGallery({ title: "", category: "Interior", image: "", imageFile: null });
+      setNewGallery({ title: "", category: services[0]?.title || services[0]?.name || "Interior", image: "", imageFile: null });
     } catch (err) {
       alert("Error adding gallery image.");
     }
@@ -876,18 +876,18 @@ export default function AdminDashboardPage() {
 
 
   const navLinks = [
-    { id: "overview", label: "Dashboard Overview", icon: <TrendingUp className="w-4 h-4" /> },
-    { id: "hero", label: "Hero Banner Management", icon: <Layout className="w-4 h-4" /> },
-    { id: "services", label: "Services Manager", icon: <Layers className="w-4 h-4" /> },
-    { id: "projects", label: "Portfolio Recent Work", icon: <FolderOpen className="w-4 h-4" /> },
-    { id: "packages", label: "Package Offers Manager", icon: <DollarSign className="w-4 h-4" /> },
-    { id: "stats", label: "Counters & Metrics", icon: <Sliders className="w-4 h-4" /> },
-    { id: "enquiries", label: "Contact Us Messages", icon: <Mail className="w-4 h-4" /> },
-    { id: "quotes", label: "Free Quote Requests", icon: <DollarSign className="w-4 h-4" /> },
-    { id: "contact_details", label: "Site Settings & Contact", icon: <SettingsIcon className="w-4 h-4" /> },
-    { id: "cta_section", label: "CTA Transform Banner", icon: <Sparkles className="w-4 h-4" /> },
-    { id: "gallery", label: "Gallery Masonry", icon: <Grid className="w-4 h-4" /> },
-    { id: "testimonials", label: "Reviews Manager", icon: <MessageSquare className="w-4 h-4" /> },
+    { id: "overview", label: "Dashboard Overview", icon: <TrendingUp className="w-5 h-5 shrink-0" /> },
+    { id: "hero", label: "Hero Banner Management", icon: <Layout className="w-5 h-5 shrink-0" /> },
+    { id: "services", label: "Services Manager", icon: <Layers className="w-5 h-5 shrink-0" /> },
+    { id: "projects", label: "Portfolio Recent Work", icon: <FolderOpen className="w-5 h-5 shrink-0" /> },
+    { id: "packages", label: "Package Offers Manager", icon: <DollarSign className="w-5 h-5 shrink-0" /> },
+    { id: "stats", label: "Counters & Metrics", icon: <Sliders className="w-5 h-5 shrink-0" /> },
+    { id: "enquiries", label: "Contact Us Messages", icon: <Mail className="w-5 h-5 shrink-0" /> },
+    { id: "quotes", label: "Free Quote Requests", icon: <DollarSign className="w-5 h-5 shrink-0" /> },
+    { id: "contact_details", label: "Site Settings & Contact", icon: <SettingsIcon className="w-5 h-5 shrink-0" /> },
+    { id: "cta_section", label: "CTA Transform Banner", icon: <Sparkles className="w-5 h-5 shrink-0" /> },
+    { id: "gallery", label: "Gallery Masonry", icon: <Grid className="w-5 h-5 shrink-0" /> },
+    { id: "testimonials", label: "Reviews Manager", icon: <MessageSquare className="w-5 h-5 shrink-0" /> },
   ];
 
   // Filtering leads into separate channels
@@ -910,59 +910,61 @@ export default function AdminDashboardPage() {
   const iconOptions = ["Sofa", "ChefHat", "TreePine", "Paintbrush", "Layers", "Flower2", "Lightbulb", "Hammer", "BrickWall", "Droplets"];
 
   return (
-    <main className="min-h-screen bg-[#F9F8F5] text-[#3A3A3A] flex flex-row overflow-hidden font-sans">
+    <main className="min-h-dvh bg-[#F9F8F5] text-[#3A3A3A] flex flex-row overflow-hidden font-sans">
       
       {/* 1. Desktop Persistent Sidebar */}
       <aside
         className={`${
-          sidebarOpen ? "w-64" : "w-20"
-        } bg-white border-r border-[#EBEAE5] min-h-screen flex flex-col justify-between hidden md:flex transition-all duration-300 z-30 flex-shrink-0`}
+          sidebarOpen ? "w-72" : "w-20"
+        } bg-white border-r border-[#EBEAE5] h-screen sticky top-0 flex flex-col justify-between hidden md:flex transition-all duration-300 ease-out z-30 flex-shrink-0`}
       >
-        <div>
+        <div className="flex flex-col flex-1 min-h-0">
           {/* Brand header */}
-          <div className="p-6 border-b border-[#EBEAE5] flex items-center justify-between">
+          <div className="px-6 py-5 border-b border-[#EBEAE5] flex items-center justify-between shrink-0">
             {sidebarOpen ? (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2.5">
                 <img
                   src="/rexon-logob.png"
                   alt="Rexon Logo"
-                  className="h-8 w-auto object-contain bg-white rounded-lg px-2 py-0.5 shadow-sm border border-[#EBEAE5]"
+                  className="h-10 w-auto object-contain bg-white rounded-xl px-2.5 py-1 shadow-sm border border-[#EBEAE5]"
                 />
-                <span className="text-[9px] font-bold bg-[#89B036]/15 text-[#89B036] px-2 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="text-[11px] font-bold bg-[#89B036]/15 text-[#89B036] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                   Admin
                 </span>
               </span>
             ) : (
-              <ShieldCheck className="w-5 h-5 text-[#89B036] mx-auto animate-pulse" />
+              <ShieldCheck className="w-6 h-6 text-[#89B036] mx-auto animate-pulse" />
             )}
           </div>
 
           {/* Nav Links list */}
-          <nav className="p-4 space-y-1 mt-4">
+          <nav className="p-4 space-y-1.5 mt-2 flex-1 overflow-y-auto overscroll-contain">
             {navLinks.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as Tab)}
-                className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                title={!sidebarOpen ? tab.label : undefined}
+                className={`w-full flex items-center ${sidebarOpen ? "gap-3.5 px-4" : "justify-center px-2"} py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer active:scale-[0.98] ${
                   activeTab === tab.id
-                    ? "bg-[#89B036] text-white shadow-md shadow-[#89B036]/15"
-                    : "text-[#545454] hover:text-[#3A3A3A] hover:bg-gray-100/60"
+                    ? "bg-[#89B036] text-white shadow-md shadow-[#89B036]/20"
+                    : "text-[#545454] hover:text-[#3A3A3A] hover:bg-gray-100/70"
                 }`}
               >
                 {tab.icon}
-                {sidebarOpen && <span>{tab.label}</span>}
+                {sidebarOpen && <span className="truncate">{tab.label}</span>}
               </button>
             ))}
           </nav>
         </div>
 
         {/* Logout bottom */}
-        <div className="p-4 border-t border-[#EBEAE5]">
+        <div className="p-4 border-t border-[#EBEAE5] shrink-0">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer"
+            title={!sidebarOpen ? "Logout" : undefined}
+            className={`w-full flex items-center ${sidebarOpen ? "gap-3.5 px-4" : "justify-center px-2"} py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-red-500 hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer active:scale-[0.98]`}
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-5 h-5 shrink-0" />
             {sidebarOpen && <span>Logout</span>}
           </button>
         </div>
@@ -976,37 +978,39 @@ export default function AdminDashboardPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/30 backdrop-blur-xs z-40 md:hidden"
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 md:hidden"
             />
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 220 }}
-              className="fixed top-0 bottom-0 left-0 w-64 bg-white border-r border-[#EBEAE5] z-50 p-6 flex flex-col justify-between md:hidden"
+              transition={{ type: "spring", damping: 28, stiffness: 280, mass: 0.8 }}
+              className="fixed top-0 bottom-0 left-0 w-[84vw] max-w-[320px] h-dvh bg-white border-r border-[#EBEAE5] z-50 p-5 flex flex-col justify-between md:hidden shadow-2xl"
             >
-              <div>
-                <div className="flex justify-between items-center pb-6 border-b border-[#EBEAE5]">
-                  <span className="flex items-center gap-2">
+              <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex justify-between items-center pb-4 border-b border-[#EBEAE5] shrink-0">
+                  <span className="flex items-center gap-2.5">
                     <img
                       src="/rexon-logob.png"
                       alt="Rexon Logo"
-                      className="h-8 w-auto object-contain bg-white rounded-lg px-2 py-0.5 shadow-sm border border-[#EBEAE5]"
+                      className="h-10 w-auto object-contain bg-white rounded-xl px-2.5 py-1 shadow-sm border border-[#EBEAE5]"
                     />
-                    <span className="text-[9px] font-bold bg-[#89B036]/15 text-[#89B036] px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    <span className="text-[11px] font-bold bg-[#89B036]/15 text-[#89B036] px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                       Admin
                     </span>
                   </span>
                   <button
                     onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    aria-label="Close navigation menu"
+                    className="p-2.5 rounded-xl bg-gray-100/80 hover:bg-gray-200 text-gray-500 hover:text-gray-700 cursor-pointer active:scale-95 transition-all"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <nav className="space-y-1 mt-6 overflow-y-auto max-h-[70vh] pr-1">
+                <nav className="space-y-1.5 mt-4 flex-1 overflow-y-auto overscroll-contain pr-1 pb-2">
                   {navLinks.map((tab) => (
                     <button
                       key={tab.id}
@@ -1014,25 +1018,25 @@ export default function AdminDashboardPage() {
                         setActiveTab(tab.id as Tab);
                         setMobileMenuOpen(false);
                       }}
-                      className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all duration-200 ${
+                      className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-[13px] font-bold uppercase tracking-wider transition-all duration-200 active:scale-[0.98] ${
                         activeTab === tab.id
-                          ? "bg-[#89B036] text-white shadow-md"
-                          : "text-[#545454] hover:text-[#3A3A3A] hover:bg-gray-100"
+                          ? "bg-[#89B036] text-white shadow-md shadow-[#89B036]/20"
+                          : "text-[#545454] hover:text-[#3A3A3A] hover:bg-gray-100/80"
                       }`}
                     >
                       {tab.icon}
-                      <span>{tab.label}</span>
+                      <span className="truncate">{tab.label}</span>
                     </button>
                   ))}
                 </nav>
               </div>
 
-              <div className="border-t border-[#EBEAE5] pt-4">
+              <div className="border-t border-[#EBEAE5] pt-4 shrink-0">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-600 hover:bg-red-50 transition-all"
+                  className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl text-[13px] font-bold uppercase tracking-wider text-red-500 hover:text-red-600 hover:bg-red-50 transition-all active:scale-[0.98]"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-5 h-5 shrink-0" />
                   <span>Logout</span>
                 </button>
               </div>
@@ -1042,28 +1046,30 @@ export default function AdminDashboardPage() {
       </AnimatePresence>
 
       {/* 3. Main Dashboard Wrapper */}
-      <div className="flex-1 min-w-0 flex flex-col bg-[#F9F8F5] overflow-y-auto max-h-screen relative">
+      <div className="flex-1 min-w-0 flex flex-col bg-[#F9F8F5] overflow-y-auto h-dvh scroll-smooth relative">
         
         {/* Styled Admin Top Bar */}
-        <header className="bg-white/80 backdrop-blur-md border-b border-[#EBEAE5] py-3.5 sm:py-4 px-4 sm:px-8 flex justify-between items-center sticky top-0 z-20 shadow-xs">
-          <div className="flex items-center gap-4">
+        <header className="bg-white/85 backdrop-blur-md border-b border-[#EBEAE5] py-3.5 sm:py-4 px-4 sm:px-8 flex justify-between items-center sticky top-0 z-20 shadow-xs">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-1.5 text-gray-400 hover:text-[#3A3A3A] hover:bg-gray-100 rounded-lg hidden md:block cursor-pointer"
+              aria-label="Toggle sidebar"
+              className="p-2 text-gray-500 hover:text-[#3A3A3A] hover:bg-gray-100 rounded-xl hidden md:block cursor-pointer transition-colors"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-5 h-5" />
             </button>
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="p-1.5 text-gray-400 hover:text-[#3A3A3A] hover:bg-gray-100 rounded-lg block md:hidden cursor-pointer"
+              aria-label="Open navigation menu"
+              className="p-2.5 bg-gray-100/80 text-[#3A3A3A] hover:bg-gray-200/80 rounded-xl block md:hidden cursor-pointer active:scale-95 transition-all"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-5 h-5" />
             </button>
             
-            <div>
-              <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none">Admin</p>
-              <h2 className="text-sm font-extrabold text-[#3A3A3A] mt-1 capitalize leading-none tracking-wide">
-                {activeTab === "overview" ? "Dashboard" : `${activeTab.replace("_", " ")}`}
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none">Admin</p>
+              <h2 className="text-sm sm:text-base font-extrabold text-[#3A3A3A] mt-1 capitalize leading-none tracking-wide truncate">
+                {navLinks.find((t) => t.id === activeTab)?.label || "Dashboard"}
               </h2>
             </div>
           </div>
@@ -2884,10 +2890,23 @@ export default function AdminDashboardPage() {
                           onChange={(e) => setNewGallery({ ...newGallery, category: e.target.value })}
                           className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2.5 text-xs text-[#3A3A3A] outline-none"
                         >
-                          <option value="Interior">Interior</option>
-                          <option value="Landscaping">Landscaping</option>
-                          <option value="Kitchen">Kitchen</option>
-                          <option value="Outdoor">Outdoor</option>
+                          {services.length > 0 ? (
+                            services.map((svc: any) => {
+                              const name = svc.title || svc.name || "Service";
+                              return (
+                                <option key={svc._id || name} value={name}>
+                                  {name}
+                                </option>
+                              );
+                            })
+                          ) : (
+                            <>
+                              <option value="Interior">Interior</option>
+                              <option value="Landscaping">Landscaping</option>
+                              <option value="Kitchen">Kitchen</option>
+                              <option value="Outdoor">Outdoor</option>
+                            </>
+                          )}
                         </select>
                       </div>
 
@@ -2925,36 +2944,70 @@ export default function AdminDashboardPage() {
                     </form>
                   </div>
 
-                  {/* Gallery Items Grid */}
+                  {/* Gallery Items — grouped by category */}
                   <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 lg:col-span-2 shadow-xs">
                     <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-6">
                       Masonry Gallery Assets ({gallery.length})
                     </h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                      {gallery.map((g) => (
-                        <div key={g._id} className="bg-gray-50/50 rounded-2xl overflow-hidden border border-[#EBEAE5] hover:border-gray-300 transition-all p-3 flex flex-col justify-between h-40 shadow-2xs">
-                          <div className="flex justify-between items-start">
-                            <span className="text-[8px] bg-white border border-[#EBEAE5] text-[#89B036] px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                              {g.category}
-                            </span>
-                            <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#EBEAE5]">
-                              {g.image && <img src={g.image} alt={g.title} className="w-full h-full object-cover" />}
+
+                    {gallery.length === 0 ? (
+                      <p className="text-xs text-gray-400 text-center py-10">No gallery images yet. Add one using the form.</p>
+                    ) : (
+                      (() => {
+                        // Group gallery items by category
+                        const grouped: Record<string, typeof gallery> = {};
+                        gallery.forEach((g) => {
+                          const cat = g.category || "Uncategorised";
+                          if (!grouped[cat]) grouped[cat] = [];
+                          grouped[cat].push(g);
+                        });
+                        return Object.entries(grouped).map(([cat, items]) => (
+                          <div key={cat} className="mb-10 last:mb-0">
+                            {/* Category header */}
+                            <div className="flex items-center gap-3 mb-4">
+                              <span className="text-[10px] font-bold uppercase tracking-widest text-[#89B036] bg-[#89B036]/10 border border-[#89B036]/20 px-3 py-1 rounded-full">
+                                {cat}
+                              </span>
+                              <span className="text-[10px] text-gray-400 font-medium">{items.length} image{items.length !== 1 ? "s" : ""}</span>
+                              <div className="flex-1 h-px bg-[#EBEAE5]" />
+                            </div>
+
+                            {/* Images grid — 2 cols on mobile, 3 on tablet, 4 on desktop */}
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                              {items.map((g) => (
+                                <div key={g._id} className="group relative rounded-2xl overflow-hidden border border-[#EBEAE5] shadow-sm hover:shadow-md transition-all bg-gray-50">
+                                  {/* Large image */}
+                                  <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
+                                    {g.image ? (
+                                      <img
+                                        src={g.image}
+                                        alt={g.title}
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">No image</div>
+                                    )}
+                                  </div>
+
+                                  {/* Caption + delete */}
+                                  <div className="p-2.5 flex items-center justify-between gap-2">
+                                    <p className="text-[11px] font-semibold text-[#3A3A3A] leading-tight truncate flex-1">{g.title}</p>
+                                    <button
+                                      onClick={() => handleDeleteGallery(g._id)}
+                                      className="shrink-0 p-1.5 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg border border-red-100 transition-colors cursor-pointer"
+                                      title="Delete image"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           </div>
-                          
-                          <h4 className="font-bold text-[11px] text-[#3A3A3A] leading-tight mt-2 line-clamp-2">{g.title}</h4>
-
-                          <div className="flex justify-end pt-2 mt-2 border-t border-[#EBEAE5]">
-                            <button
-                              onClick={() => handleDeleteGallery(g._id)}
-                              className="p-1.5 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg border border-red-100 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ));
+                      })()
+                    )}
                   </div>
                 </div>
               )}

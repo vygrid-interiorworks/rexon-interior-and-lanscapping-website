@@ -45,6 +45,20 @@ const defaultServices = [
   },
 ];
 
+const FALLBACK_IMGS: Record<string, string> = {
+  interiors: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+  outdoors:  "https://images.unsplash.com/photo-1590073844006-33379778ae09?auto=format&fit=crop&w=800&q=80",
+  kitchen:   "https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80",
+  default:   "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+};
+
+function getImgFallback(tag?: string) {
+  const t = (tag || "").toLowerCase();
+  if (t === "outdoors") return FALLBACK_IMGS.outdoors;
+  if (t === "kitchen")  return FALLBACK_IMGS.kitchen;
+  return FALLBACK_IMGS.interiors;
+}
+
 const containerVariants = {
   hidden: {},
   show: {
@@ -83,7 +97,7 @@ export default function ServicesGrid() {
             slug: s.slug || (s.title || s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
             color: s.color || "#7CB342",
             tag: s.tag || "Interiors",
-            img: s.img || s.image || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+            img: (s.img || s.image || "").trim() || getImgFallback(s.tag),
             showOnHome: s.showOnHome !== false,
           }));
           
@@ -171,6 +185,11 @@ export default function ServicesGrid() {
                         src={service.img}
                         alt={service.title}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.onerror = null;
+                          target.src = getImgFallback(service.tag);
+                        }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#2B2C2E]/60 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
                       

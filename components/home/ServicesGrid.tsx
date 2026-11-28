@@ -79,17 +79,21 @@ export default function ServicesGrid() {
       try {
         const fetched = await apiService.getServices();
         if (fetched && Array.isArray(fetched)) {
-          const normalized = fetched.map((s: any) => ({
-            ...s,
-            title: s.title || s.name || "Service",
-            desc: s.desc || s.description || "",
-            icon: s.icon || "Sofa",
-            slug: s.slug || (s.title || s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            color: s.color || "#7CB342",
-            tag: s.tag || "Interiors",
-            img: (s.img || s.image || "").trim() || getImgFallback(s.tag),
-            showOnHome: s.showOnHome !== false,
-          }));
+          const normalized = fetched.map((s: any) => {
+            const rawImg = (s.img || s.image || "").trim();
+            const safeImg = rawImg && !rawImg.startsWith("blob:") ? rawImg : getImgFallback(s.tag);
+            return {
+              ...s,
+              title: s.title || s.name || "Service",
+              desc: s.desc || s.description || "",
+              icon: s.icon || "Sofa",
+              slug: s.slug || (s.title || s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+              color: s.color || "#7CB342",
+              tag: s.tag || "Interiors",
+              img: safeImg,
+              showOnHome: s.showOnHome !== false,
+            };
+          });
           
           const homeEnabled = normalized.filter((s: any) => s.showOnHome !== false);
           setServices(homeEnabled.length > 0 ? homeEnabled : normalized);

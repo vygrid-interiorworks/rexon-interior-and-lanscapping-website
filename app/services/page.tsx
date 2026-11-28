@@ -104,7 +104,10 @@ function ServicesPageContent() {
               tagline: s.tagline || "",
               desc: s.desc || s.description || "",
               features: featArr,
-              img: (s.img || s.image || "").trim() || getImgFallback(s.tag),
+              img: (() => {
+                const rawImg = (s.img || s.image || "").trim();
+                return rawImg && !rawImg.startsWith("blob:") ? rawImg : getImgFallback(s.tag);
+              })(),
               images: Array.isArray(s.images) ? s.images : [],
             };
           });

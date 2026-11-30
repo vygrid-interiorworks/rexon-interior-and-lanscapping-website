@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Star } from "lucide-react";
 import { apiService } from "@/lib/api";
 
-const GOOGLE_REVIEW_LINK = "https://g.page/r/Ce3utedWjc51EaE/review";
+const GOOGLE_REVIEW_LINK = "https://g.page/r/Ce3utedWjc51EAE/review";
 
 function parseVal(v: any, fallback: number) {
   if (v === undefined || v === null || v === "") return fallback;

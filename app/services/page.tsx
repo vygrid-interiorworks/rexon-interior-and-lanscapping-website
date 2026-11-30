@@ -238,8 +238,13 @@ function ServicesPageContent() {
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         const target = e.currentTarget;
-                        target.onerror = null;
-                        target.src = getImgFallback(current.tag);
+                        const fallback = getImgFallback(current.tag);
+                        if (target.dataset.fallbackApplied) {
+                          target.style.display = "none";
+                          return;
+                        }
+                        target.dataset.fallbackApplied = "true";
+                        target.src = fallback;
                       }}
                     />
                   </div>

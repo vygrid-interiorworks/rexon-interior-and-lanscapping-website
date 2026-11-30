@@ -111,14 +111,16 @@ export default function ServicesGrid() {
   // Determine optimal responsive grid class based on service count
   const getGridColsClass = () => {
     const count = services.length;
-    if (count === 1) return "grid-cols-1 max-w-xl mx-auto";
-    if (count === 2) return "grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto";
-    if (count === 3) return "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto";
-    return "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 max-w-7xl mx-auto";
+    if (count === 1) return "grid-cols-1 max-w-md mx-auto";
+    if (count === 2) return "grid-cols-1 sm:grid-cols-2 max-w-4xl mx-auto";
+    if (count === 3) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto";
+    if (count === 4) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 max-w-7xl mx-auto";
+    if (count === 5 || count === 6) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto";
+    return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 max-w-7xl mx-auto";
   };
 
   return (
-    <section className="py-14 sm:py-16 bg-[#F5F5F3] font-sans relative overflow-hidden" id="services">
+    <section className="py-10 sm:py-14 bg-[#F5F5F3] font-sans relative overflow-hidden" id="services">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Section Header */}
@@ -127,22 +129,22 @@ export default function ServicesGrid() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7 }}
-          className="text-center max-w-2xl mx-auto mb-8 sm:mb-10"
+          className="text-center max-w-2xl mx-auto mb-7 sm:mb-9"
         >
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-2">
             Our Services
           </span>
-          <h2 className="text-4xl lg:text-5xl font-megalky font-normal text-[#2B2C2E] mb-3">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-megalky font-normal text-[#2B2C2E] mb-3">
             Our Premium Services
           </h2>
-          <div className="flex items-center justify-center gap-4 my-4">
+          <div className="flex items-center justify-center gap-4 my-3">
             <div className="w-16 sm:w-24 h-px bg-gradient-to-r from-transparent via-[#7CB342]/60 to-[#7CB342]" />
             <div className="w-6 h-6 rounded-full bg-[#7CB342]/20 border border-[#7CB342]/40 flex items-center justify-center text-[#7CB342]">
               <Leaf className="w-3 h-3" />
             </div>
             <div className="w-16 sm:w-24 h-px bg-gradient-to-l from-transparent via-[#7CB342]/60 to-[#7CB342]" />
           </div>
-          <p className="text-[#58595B] text-base leading-relaxed font-sans">
+          <p className="text-[#58595B] text-sm sm:text-base leading-relaxed font-sans">
             A complete spectrum of interior and exterior solutions — all under one roof,
             delivered with craftsmanship that exceeds expectations.
           </p>
@@ -154,7 +156,7 @@ export default function ServicesGrid() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-60px" }}
-          className={`grid gap-8 ${getGridColsClass()}`}
+          className={`grid gap-5 sm:gap-6 items-stretch ${getGridColsClass()}`}
         >
           {services.map((service, index) => {
             const Icon = iconMap[service.icon] || Sofa;
@@ -164,56 +166,61 @@ export default function ServicesGrid() {
               <motion.div
                 key={service.slug || service.id || index}
                 variants={cardVariants}
-                whileHover={{ y: -8 }}
+                whileHover={{ y: -6 }}
                 transition={{ duration: 0.3, ease: "easeOut" }}
-                className="group bg-white rounded-[24px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative"
+                className="group bg-white rounded-[22px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative h-full"
               >
                     {/* Top Image Block */}
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100 border-b border-[#DCE8CC]/50">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-100 border-b border-[#DCE8CC]/50 shrink-0">
                       <img
                         src={service.img}
                         alt={service.title}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
                         onError={(e) => {
                           const target = e.currentTarget;
-                          target.onerror = null;
-                          target.src = getImgFallback(service.tag);
+                          const fallback = getImgFallback(service.tag);
+                          if (target.dataset.fallbackApplied) {
+                            target.style.display = "none";
+                            return;
+                          }
+                          target.dataset.fallbackApplied = "true";
+                          target.src = fallback;
                         }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#2B2C2E]/60 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
                       
                       {/* Category Pill Tag */}
-                      <div className="absolute top-4 left-4 z-10">
-                        <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#7CB342] bg-white/90 backdrop-blur-md border border-[#7CB342]/20 px-3 py-1 rounded-full shadow-sm font-sans">
+                      <div className="absolute top-3 left-3 z-10">
+                        <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#7CB342] bg-white/90 backdrop-blur-md border border-[#7CB342]/20 px-2.5 py-0.5 rounded-full shadow-sm font-sans">
                           {service.tag}
                         </span>
                       </div>
 
                       {/* Faint Editorial Number Badge */}
-                      <span className="absolute top-3 right-4 z-10 font-megalky font-bold text-3xl text-white/70 drop-shadow-md select-none">
+                      <span className="absolute top-2.5 right-3.5 z-10 font-megalky font-bold text-2xl text-white/75 drop-shadow-md select-none">
                         {formattedIndex}
                       </span>
                     </div>
 
                     {/* Card Content Body */}
-                    <div className="p-6 sm:p-7 flex flex-col flex-grow relative bg-white">
+                    <div className="p-5 flex flex-col flex-grow relative bg-white">
                       
                       {/* Floating Gradient Icon Badge */}
-                      <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-5 bg-gradient-to-br from-[#DCE8CC]/80 via-white to-[#DCE8CC]/50 border border-[#7CB342]/30 text-[#7CB342] shadow-sm group-hover:scale-110 group-hover:rotate-3 group-hover:shadow-[0_0_20px_rgba(124,179,66,0.3)] transition-all duration-300 -mt-12 relative z-20">
-                        <Icon className="w-6 h-6" />
+                      <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-3 bg-gradient-to-br from-[#DCE8CC]/80 via-white to-[#DCE8CC]/50 border border-[#7CB342]/30 text-[#7CB342] shadow-sm group-hover:scale-110 group-hover:rotate-3 group-hover:shadow-[0_0_20px_rgba(124,179,66,0.3)] transition-all duration-300 -mt-10 relative z-20">
+                        <Icon className="w-5 h-5" />
                       </div>
 
                       {/* Title & Description */}
-                      <h3 className="text-2xl font-megalky font-normal text-[#2B2C2E] mb-3 leading-snug group-hover:text-[#7CB342] transition-colors duration-300">
+                      <h3 className="text-xl font-megalky font-normal text-[#2B2C2E] mb-2 leading-snug group-hover:text-[#7CB342] transition-colors duration-300 line-clamp-1">
                         {service.title}
                       </h3>
                       
-                      <p className="text-xs sm:text-sm text-[#58595B] leading-relaxed flex-grow font-sans mb-6">
+                      <p className="text-xs sm:text-sm text-[#58595B] leading-relaxed flex-grow font-sans mb-4 line-clamp-2">
                         {service.desc}
                       </p>
 
                       {/* Interactive CTA Link */}
-                      <div className="pt-4 border-t border-[#DCE8CC]/40 flex items-center justify-between text-xs font-semibold text-[#7CB342] uppercase tracking-wider font-sans mt-auto">
+                      <div className="pt-3 border-t border-[#DCE8CC]/40 flex items-center justify-between text-xs font-semibold text-[#7CB342] uppercase tracking-wider font-sans mt-auto">
                         <span className="group-hover:translate-x-1 transition-transform duration-300 flex items-center gap-1.5">
                           Explore Details <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                         </span>
@@ -236,7 +243,7 @@ export default function ServicesGrid() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ delay: 0.3, duration: 0.6 }}
-          className="text-center mt-16"
+          className="text-center mt-10"
         >
           <Link
             href="/services"

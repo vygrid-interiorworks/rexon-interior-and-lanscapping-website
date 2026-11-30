@@ -165,28 +165,61 @@ export default function ProjectsPage() {
           setHideAllContent(settingsData.hideAllProjectContent);
         }
 
-        const remote = await apiService.getProjects();
-        if (remote && remote.length > 0) {
-          const normalized: Project[] = remote.map((p: any, idx: number) => ({
-            id: p._id || idx + 1,
+        const [remoteProjects, remoteGallery] = await Promise.all([
+          apiService.getProjects().catch(() => []),
+          apiService.getGallery().catch(() => []),
+        ]);
+
+        const normalizedProjects: Project[] = (remoteProjects || []).map((p: any, idx: number) => {
+          const cat = (p.category || "Interior").trim();
+          const img = p.img || p.image || (Array.isArray(p.images) && p.images[0]) || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80";
+          return {
+            id: p._id || `proj-${idx + 1}`,
             title: p.title || "Project",
-            category: p.category || "Interior",
+            category: cat,
             location: p.location || "Kerala, India",
-            img: p.img || p.image || (Array.isArray(p.images) && p.images[0]) || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+            img,
             description: p.description || "",
             showContent: p.showContent !== false,
-            images: Array.isArray(p.images) && p.images.length > 0
-              ? p.images
-              : [p.img || p.image || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80"],
+            images: Array.isArray(p.images) && p.images.length > 0 ? p.images : [img],
             details: {
               client: p.details?.client || p.client || "Rexon Client",
               area: p.details?.area || p.area || "Custom Area",
               duration: p.details?.duration || p.duration || "Custom Duration",
-              scope: p.details?.scope || p.scope || p.category || "Turnkey Project",
+              scope: p.details?.scope || p.scope || cat || "Turnkey Project",
               materials: p.details?.materials || p.materials || "Premium finishes",
             },
-          }));
-          setProjectList(normalized);
+          };
+        });
+
+        const existingImgs = new Set(normalizedProjects.map((p) => p.img));
+
+        const normalizedGallery: Project[] = (remoteGallery || [])
+          .filter((g: any) => g.image && !existingImgs.has(g.image))
+          .map((g: any, idx: number) => {
+            const cat = (g.category || "Interior").trim();
+            return {
+              id: g._id || `gal-${idx + 1}`,
+              title: g.title || cat,
+              category: cat,
+              location: "Kerala, India",
+              img: g.image,
+              description: "",
+              showContent: false,
+              images: [g.image],
+              details: {
+                client: "Rexon Client",
+                area: "Custom Area",
+                duration: "Completed",
+                scope: cat,
+                materials: "Premium finishes",
+              },
+            };
+          });
+
+        const combined = [...normalizedGallery, ...normalizedProjects];
+        if (combined.length > 0) {
+          setProjectList(combined);
         }
       } catch (err) {
         // Fallback
@@ -197,12 +230,20 @@ export default function ProjectsPage() {
 
   const categories = [
     "All",
-    ...Array.from(new Set(projectList.map((p) => p.category).filter(Boolean))),
+    ...Array.from(
+      projectList.reduce((map, p) => {
+        const raw = (p.category || "").trim();
+        if (raw && !map.has(raw.toLowerCase())) {
+          map.set(raw.toLowerCase(), raw);
+        }
+        return map;
+      }, new Map<string, string>()).values()
+    ),
   ];
 
   const filtered = activeCategory === "All"
     ? projectList
-    : projectList.filter((p) => p.category === activeCategory);
+    : projectList.filter((p) => (p.category || "").trim().toLowerCase() === activeCategory.toLowerCase());
 
   const handleProjectClick = (index: number) => {
     setLightboxIndex(index);

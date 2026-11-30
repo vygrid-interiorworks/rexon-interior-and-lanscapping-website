@@ -180,7 +180,7 @@ export default function TestimonialsSlider() {
                   Add Your Experience
                 </button>
                 <a
-                  href="https://g.page/r/Ce3utedWjc51EaE/review"
+                  href="https://g.page/r/Ce3utedWjc51EAE/review"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-8 py-3.5 border border-[#7CB342] text-[#7CB342] hover:bg-[#7CB342] hover:text-white font-medium rounded-full text-xs tracking-wider transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer"
@@ -304,7 +304,7 @@ export default function TestimonialsSlider() {
                   Add Your Experience
                 </button>
                 <a
-                  href="https://g.page/r/Ce3utedWjc51EaE/review"
+                  href="https://g.page/r/Ce3utedWjc51EAE/review"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-8 py-3.5 border border-[#7CB342] text-[#7CB342] hover:bg-[#7CB342] hover:text-white font-medium rounded-full text-xs tracking-wider transition-all duration-300 shadow-sm hover:shadow-md"
@@ -359,7 +359,7 @@ export default function TestimonialsSlider() {
                     Your experience has been shared successfully. Would you also like to leave us a review on Google? It means the world to us!
                   </p>
                   <a
-                    href="https://g.page/r/Ce3utedWjc51EaE/review"
+                    href="https://g.page/r/Ce3utedWjc51EAE/review"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 w-full py-3 border-2 border-[#7CB342] text-[#7CB342] hover:bg-[#7CB342] hover:text-white font-semibold rounded-full text-sm tracking-wide transition-all duration-300"

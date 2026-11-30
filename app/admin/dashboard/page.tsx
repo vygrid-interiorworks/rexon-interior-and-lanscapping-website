@@ -41,7 +41,7 @@ import {
   Compass,
   DollarSign
 } from "lucide-react";
-import { apiService } from "@/lib/api";
+import { apiService, normalizeCategory } from "@/lib/api";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 
 type Tab =
@@ -272,7 +272,12 @@ export default function AdminDashboardPage() {
 
       let galList: any[] = [];
       try {
-        galList = await apiService.getGallery();
+        const rawGal = await apiService.getGallery();
+        // Normalize category names on load (fixes Firestore typos like "SWIMMIMG POOL")
+        galList = (rawGal || []).map((g: any) => ({
+          ...g,
+          category: normalizeCategory(g.category || ""),
+        }));
       } catch (e) {
         console.warn("Failed fetching gallery");
       }
@@ -716,7 +721,7 @@ export default function AdminDashboardPage() {
     try {
       const added = await apiService.createGalleryItemDirect({
         title: newGallery.title,
-        category: newGallery.category,
+        category: normalizeCategory(newGallery.category),
         image: imgUrl,
       });
       setGallery((prev) => [added, ...prev]);

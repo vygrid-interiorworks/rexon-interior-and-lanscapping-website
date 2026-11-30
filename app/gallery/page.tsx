@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ZoomIn, Loader2, Leaf, ChevronLeft, ChevronRight } from "lucide-react";
-import { apiService } from "@/lib/api";
+import { apiService, normalizeCategory } from "@/lib/api";
 import ImageLightbox from "@/components/ui/ImageLightbox";
 
 export default function GalleryPage() {
@@ -18,7 +18,12 @@ export default function GalleryPage() {
     async function loadGallery() {
       try {
         const data = await apiService.getGallery();
-        setGalleryItems(data);
+        // Normalize category names (fixes typos like "SWIMMIMG POOL" → "Swimming Pool")
+        const normalized = (data || []).map((item: any) => ({
+          ...item,
+          category: normalizeCategory(item.category || ""),
+        }));
+        setGalleryItems(normalized);
       } catch (error) {
         console.error("Failed to fetch gallery:", error);
       } finally {

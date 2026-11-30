@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight, User, Maximize2, Calendar, Briefcase, Hammer, Sparkles, Leaf } from "lucide-react";
 import Link from "next/link";
-import { apiService } from "@/lib/api";
+import { apiService, normalizeCategory } from "@/lib/api";
 import ImageLightbox from "@/components/ui/ImageLightbox";
 
 type Project = {
@@ -171,7 +171,7 @@ export default function ProjectsPage() {
         ]);
 
         const normalizedProjects: Project[] = (remoteProjects || []).map((p: any, idx: number) => {
-          const cat = (p.category || "Interior").trim();
+          const cat = normalizeCategory((p.category || "Interior").trim());
           const img = p.img || p.image || (Array.isArray(p.images) && p.images[0]) || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80";
           return {
             id: p._id || `proj-${idx + 1}`,
@@ -197,7 +197,7 @@ export default function ProjectsPage() {
         const normalizedGallery: Project[] = (remoteGallery || [])
           .filter((g: any) => g.image && !existingImgs.has(g.image))
           .map((g: any, idx: number) => {
-            const cat = (g.category || "Interior").trim();
+            const cat = normalizeCategory((g.category || "Interior").trim());
             return {
               id: g._id || `gal-${idx + 1}`,
               title: g.title || cat,

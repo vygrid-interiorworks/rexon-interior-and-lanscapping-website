@@ -56,6 +56,34 @@ const extractFormData = async (formData: FormData) => {
   return obj;
 };
 
+// ─── normalizeCategory ──────────────────────────────────────────────────────
+// Fixes known Firestore typos and normalises casing for display everywhere.
+// Extend the typoMap to handle future corrections without touching Firestore.
+const CATEGORY_TYPO_MAP: Record<string, string> = {
+  "swimmimg pool":   "Swimming Pool",
+  "swimming pool":   "Swimming Pool",
+  "swiming pool":    "Swimming Pool",
+  "swimmingpool":    "Swimming Pool",
+  "modular kitchen": "Modular Kitchen",
+  "modularkitchen":  "Modular Kitchen",
+  "landscape":       "Landscape",
+  "landscaping":     "Landscape",
+  "interior":        "Interior",
+  "interiors":       "Interior",
+  "garden":          "Garden",
+  "kitchen":         "Kitchen",
+};
+
+export function normalizeCategory(raw: string): string {
+  if (!raw) return raw;
+  const key = raw.trim().toLowerCase();
+  return CATEGORY_TYPO_MAP[key] ?? raw
+    .trim()
+    .split(" ")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 // Helper: Convert Firestore Timestamps to ISO strings for JSON serialization
 const serializeDoc = (id: string, data: Record<string, any>): any => ({
   _id: id,

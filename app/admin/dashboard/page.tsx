@@ -206,6 +206,8 @@ export default function AdminDashboardPage() {
   });
 
   const [serviceSaving, setServiceSaving] = useState(false);
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [gallerySaving, setGallerySaving] = useState(false);
   const [newService, setNewService] = useState({
     title: "",
     icon: "Sofa",
@@ -422,7 +424,7 @@ export default function AdminDashboardPage() {
   // --- Services CRUD ---
   const handleSaveService = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newService.title) return;
+    if (!newService.title || serviceSaving) return;
 
     setServiceSaving(true);
     try {
@@ -456,10 +458,14 @@ export default function AdminDashboardPage() {
         alert("Service updated successfully!");
         setEditingServiceId(null);
       } else {
-        // Add new service
+        // Add new service (or update existing if normalized title already exists)
         const added = await apiService.createServiceDirect(payload);
-        setServices((prev) => [added, ...prev]);
-        alert("Service added successfully!");
+        setServices((prev) =>
+          prev.some((s) => s._id === added._id)
+            ? prev.map((s) => (s._id === added._id ? added : s))
+            : [added, ...prev]
+        );
+        alert("Service saved successfully!");
       }
       setNewService({
         title: "",
@@ -528,8 +534,9 @@ export default function AdminDashboardPage() {
   // --- Portfolio CRUD ---
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProject.title) return;
+    if (!newProject.title || projectSaving) return;
 
+    setProjectSaving(true);
     try {
       // Collate images from text URLs
       let imagesArr = newProject.imagesText
@@ -580,6 +587,8 @@ export default function AdminDashboardPage() {
       });
     } catch (err) {
       alert("Error saving project portfolio.");
+    } finally {
+      setProjectSaving(false);
     }
   };
 
@@ -712,13 +721,16 @@ export default function AdminDashboardPage() {
   // --- Gallery CRUD ---
   const handleCreateGallery = async (e: React.FormEvent) => {
     e.preventDefault();
-    let imgUrl = newGallery.image;
-    if (newGallery.imageFile) {
-      imgUrl = await uploadSingleFile(newGallery.imageFile);
-    }
-    if (!imgUrl || !newGallery.title) return;
+    if (gallerySaving) return;
 
+    setGallerySaving(true);
     try {
+      let imgUrl = newGallery.image;
+      if (newGallery.imageFile) {
+        imgUrl = await uploadSingleFile(newGallery.imageFile);
+      }
+      if (!imgUrl || !newGallery.title) return;
+
       const added = await apiService.createGalleryItemDirect({
         title: newGallery.title,
         category: normalizeCategory(newGallery.category),
@@ -729,6 +741,8 @@ export default function AdminDashboardPage() {
       setNewGallery({ title: "", category: services[0]?.title || services[0]?.name || "Interior", image: "", imageFile: null });
     } catch (err) {
       alert("Error adding gallery image.");
+    } finally {
+      setGallerySaving(false);
     }
   };
 
@@ -1883,9 +1897,10 @@ export default function AdminDashboardPage() {
                         )}
                         <button
                           type="submit"
-                          className="flex-2 inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all cursor-pointer"
+                          disabled={projectSaving}
+                          className="flex-2 inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all cursor-pointer"
                         >
-                          {editingProjectId ? "Update Portfolio" : "Publish Portfolio"}
+                          {projectSaving ? "Saving..." : editingProjectId ? "Update Portfolio" : "Publish Portfolio"}
                         </button>
                       </div>
                     </form>
@@ -2967,9 +2982,10 @@ export default function AdminDashboardPage() {
 
                       <button
                         type="submit"
-                        className="w-full inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
+                        disabled={gallerySaving}
+                        className="w-full inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
                       >
-                        Publish Gallery Image
+                        {gallerySaving ? "Publishing..." : "Publish Gallery Image"}
                       </button>
                     </form>
                   </div>

@@ -12,6 +12,7 @@ import {
   serverTimestamp,
   getDoc,
   setDoc,
+  writeBatch,
   Timestamp,
 } from "firebase/firestore";
 
@@ -98,6 +99,140 @@ const serializeDoc = (id: string, data: Record<string, any>): any => ({
       : data.updatedAt,
 });
 
+// Helper: Parse Firestore Timestamp / ISO string / number into epoch ms
+const parseTimestampMs = (val: any): number => {
+  if (!val) return 0;
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const parsed = Date.parse(val);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof val?.toMillis === "function") return val.toMillis();
+  if (typeof val?.seconds === "number") return val.seconds * 1000;
+  return 0;
+};
+
+// Score duplicate service records so the richest / most recently customized one is kept
+const scoreServiceRecord = (s: any): number => {
+  let score = 0;
+  if (s.updatedAt) score += 1000;
+  if (Array.isArray(s.images) && s.images.length > 0) score += 500;
+  const img = (s.img || s.image || "").trim();
+  if (img && !img.startsWith("blob:")) {
+    score += img.includes("images.unsplash.com") ? 50 : 200;
+  }
+  if (s.showOnHome === true) score += 100;
+  if (Array.isArray(s.features) && s.features.length > 0) score += 50;
+  return score;
+};
+
+const getServiceKey = (s: any): string =>
+  (s?.title || s?.name || s?.slug || s?.id || s?._id || "")
+    .toString()
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
+const toServiceSlug = (s: any): string =>
+  (s?.slug || s?.title || s?.name || "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+const stripUndefined = (obj: Record<string, any>): Record<string, any> =>
+  Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+
+const dedupeServices = (list: any[]): { unique: any[]; duplicateIds: string[] } => {
+  const bestByKey = new Map<string, any>();
+  const duplicateIds: string[] = [];
+
+  for (const item of list) {
+    const key = getServiceKey(item) || item._id;
+
+    const existing = bestByKey.get(key);
+    if (!existing) {
+      bestByKey.set(key, item);
+      continue;
+    }
+
+    const itemScore = scoreServiceRecord(item);
+    const existingScore = scoreServiceRecord(existing);
+    const itemTs = Math.max(parseTimestampMs(item.updatedAt), parseTimestampMs(item.createdAt));
+    const existingTs = Math.max(parseTimestampMs(existing.updatedAt), parseTimestampMs(existing.createdAt));
+
+    if (itemScore > existingScore || (itemScore === existingScore && itemTs > existingTs)) {
+      if (existing._id) duplicateIds.push(existing._id);
+      bestByKey.set(key, item);
+    } else {
+      if (item._id) duplicateIds.push(item._id);
+    }
+  }
+
+  return { unique: Array.from(bestByKey.values()), duplicateIds };
+};
+
+const cleanupDuplicateServiceDocs = async (duplicateIds: string[]) => {
+  if (duplicateIds.length === 0) return;
+  for (let i = 0; i < duplicateIds.length; i += 400) {
+    const chunk = duplicateIds.slice(i, i + 400);
+    const batch = writeBatch(db);
+    for (const id of chunk) {
+      batch.delete(doc(db, "services", id));
+    }
+    await batch.commit();
+  }
+};
+
+let servicesInFlight: Promise<any[]> | null = null;
+let cleanupInFlight: Promise<void> | null = null;
+let hasCleanedDuplicateServices = false;
+
+// Upsert a service by normalized title/slug so duplicates cannot be created
+const upsertServiceDoc = async (rawService: Record<string, any>) => {
+  const data = stripUndefined(rawService);
+  const key = getServiceKey(data);
+  const snap = await getDocs(collection(db, "services"));
+  const existingDocs = snap.docs
+    .map((d) => serializeDoc(d.id, d.data()))
+    .filter((d) => key && getServiceKey(d) === key);
+
+  if (existingDocs.length > 0) {
+    const primary = existingDocs[0];
+    const extraIds = existingDocs.slice(1).map((d) => d._id).filter(Boolean);
+    await updateDoc(doc(db, "services", primary._id), {
+      ...data,
+      updatedAt: serverTimestamp(),
+    });
+    if (extraIds.length > 0) {
+      await cleanupDuplicateServiceDocs(extraIds).catch(() => {});
+    }
+    return { ...primary, ...data, _id: primary._id };
+  }
+
+  const slugId = toServiceSlug(data);
+  if (slugId) {
+    await setDoc(
+      doc(db, "services", slugId),
+      {
+        ...data,
+        id: data.id || slugId,
+        slug: data.slug || slugId,
+        createdAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return { _id: slugId, ...data, id: data.id || slugId, slug: data.slug || slugId };
+  }
+
+  const ref = await addDoc(collection(db, "services"), {
+    ...data,
+    createdAt: serverTimestamp(),
+  });
+  return { _id: ref.id, ...data };
+};
+
 export const apiService = {
   // ─── Auth ────────────────────────────────────────────────────────────────
   login: async (credentials: { email: string; password: string }) => {
@@ -123,19 +258,38 @@ export const apiService = {
 
   // ─── Services ────────────────────────────────────────────────────────────
   getServices: async () => {
-    try {
-      const snap = await getDocs(collection(db, "services"));
-      if (!snap.empty) {
-        const list = snap.docs.map((d) => serializeDoc(d.id, d.data()));
-        return list.sort((a: any, b: any) => {
-          const tA = a.createdAt?.seconds || (typeof a.createdAt === 'number' ? a.createdAt : 0);
-          const tB = b.createdAt?.seconds || (typeof b.createdAt === 'number' ? b.createdAt : 0);
-          return tB - tA;
-        });
-      }
+    if (servicesInFlight) {
+      return servicesInFlight;
+    }
 
-      // Auto-seed default services if Firestore table is empty
-      const defaultServicesList = [
+    servicesInFlight = (async () => {
+      try {
+        const snap = await getDocs(collection(db, "services"));
+        if (!snap.empty) {
+          const list = snap.docs.map((d) => serializeDoc(d.id, d.data()));
+          const sorted = list.sort(
+            (a: any, b: any) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt)
+          );
+          const { unique, duplicateIds } = dedupeServices(sorted);
+
+          if (duplicateIds.length > 0 && !hasCleanedDuplicateServices && !cleanupInFlight) {
+            cleanupInFlight = cleanupDuplicateServiceDocs(duplicateIds)
+              .then(() => {
+                hasCleanedDuplicateServices = true;
+              })
+              .catch((err) => {
+                console.warn("Could not auto-delete duplicate services:", err);
+              })
+              .finally(() => {
+                cleanupInFlight = null;
+              });
+          }
+
+          return unique;
+        }
+
+        // Auto-seed default services if Firestore table is empty (using deterministic IDs)
+        const defaultServicesList = [
         {
           id: "interior-design",
           title: "Interior Design",
@@ -328,19 +482,30 @@ export const apiService = {
         }
       ];
 
-      for (const item of defaultServicesList) {
-        await addDoc(collection(db, "services"), {
-          ...item,
-          createdAt: serverTimestamp(),
-        });
-      }
+        const batch = writeBatch(db);
+        for (const item of defaultServicesList) {
+          batch.set(
+            doc(db, "services", item.id),
+            {
+              ...item,
+              createdAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+        await batch.commit();
 
-      const freshSnap = await getDocs(collection(db, "services"));
-      return freshSnap.docs.map((d) => serializeDoc(d.id, d.data()));
-    } catch (err) {
-      console.error("Error in getServices:", err);
-      return [];
-    }
+        const freshSnap = await getDocs(collection(db, "services"));
+        return freshSnap.docs.map((d) => serializeDoc(d.id, d.data()));
+      } catch (err) {
+        console.error("Error in getServices:", err);
+        return [];
+      } finally {
+        servicesInFlight = null;
+      }
+    })();
+
+    return servicesInFlight;
   },
 
   getServiceById: async (id: string) => {
@@ -351,15 +516,11 @@ export const apiService = {
 
   createService: async (formData: FormData) => {
     const data = await extractFormData(formData);
-    const ref = await addDoc(collection(db, "services"), {
-      ...data,
-      createdAt: serverTimestamp(),
-    });
-    return { _id: ref.id, ...data };
+    return upsertServiceDoc(data);
   },
 
   updateService: async (id: string, formData: FormData) => {
-    const data = await extractFormData(formData);
+    const data = stripUndefined(await extractFormData(formData));
     await updateDoc(doc(db, "services", id), {
       ...data,
       updatedAt: serverTimestamp(),
@@ -657,19 +818,16 @@ export const apiService = {
 
   // ─── Direct JSON CRUD Helpers ─────────────────────────────────────────────
   createServiceDirect: async (service: any) => {
-    const ref = await addDoc(collection(db, "services"), {
-      ...service,
-      createdAt: serverTimestamp(),
-    });
-    return { _id: ref.id, ...service };
+    return upsertServiceDoc(service);
   },
 
   updateServiceDirect: async (id: string, service: any) => {
+    const data = stripUndefined(service);
     await updateDoc(doc(db, "services", id), {
-      ...service,
+      ...data,
       updatedAt: serverTimestamp(),
     });
-    return { _id: id, ...service };
+    return { _id: id, ...data };
   },
 
   createProjectDirect: async (project: any) => {

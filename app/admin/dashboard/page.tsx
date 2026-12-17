@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -39,9 +39,14 @@ import {
   Layout,
   Map,
   Compass,
-  DollarSign
+  DollarSign,
+  Film,
+  Sparkles as HighlightIcon
 } from "lucide-react";
 import { apiService, normalizeCategory } from "@/lib/api";
+import { app } from "@/lib/firebase";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { parseVideoSource } from "@/components/videos/ProjectVideos";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 
 type Tab =
@@ -139,6 +144,7 @@ export default function AdminDashboardPage() {
   const [enquiries, setEnquiries] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [gallery, setGallery] = useState<any[]>([]);
+  const [videos, setVideos] = useState<any[]>([]);
   const [testimonials, setTestimonials] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
@@ -242,6 +248,16 @@ export default function AdminDashboardPage() {
     imageFile: null as File | null,
   });
 
+  const [videoSaving, setVideoSaving] = useState(false);
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [newVideo, setNewVideo] = useState({
+    title: "",
+    category: "Interior",
+    videoUrl: "",
+    videoFile: null as File | null,
+    isHighlightedOnHome: false,
+  });
+
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -284,6 +300,17 @@ export default function AdminDashboardPage() {
         console.warn("Failed fetching gallery");
       }
 
+      let vidList: any[] = [];
+      try {
+        const rawVids = await apiService.getVideos();
+        vidList = (rawVids || []).map((v: any) => ({
+          ...v,
+          category: normalizeCategory(v.category || "Interior"),
+        }));
+      } catch (e) {
+        console.warn("Failed fetching videos");
+      }
+
       let testList: any[] = [];
       try {
         testList = await apiService.getTestimonials();
@@ -315,6 +342,7 @@ export default function AdminDashboardPage() {
       setEnquiries(rawEnquiries || []);
       setProjects(projList || []);
       setGallery(galList || []);
+      setVideos(vidList || []);
       setTestimonials(testList || []);
       setServices(servsList || []);
       setPackages(pkgList || []);
@@ -390,6 +418,69 @@ export default function AdminDashboardPage() {
     } catch (err) {
       return await compressImageToDataUrl(file);
     }
+  };
+
+  const uploadVideoFile = async (file: File): Promise<string> => {
+    const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+    const UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+    // 1. Cloudinary video upload if configured
+    if (CLOUD_NAME && UPLOAD_PRESET) {
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("upload_preset", UPLOAD_PRESET);
+        const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`, {
+          method: "POST",
+          body: formData,
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.secure_url) return data.secure_url;
+        }
+      } catch (err) {
+        console.warn("Cloudinary video upload failed, trying server upload:", err);
+      }
+    }
+
+    // 2. Next.js local/node server upload (/api/upload-video -> public/uploads/videos)
+    try {
+      const serverForm = new FormData();
+      serverForm.append("file", file);
+      const res = await fetch("/api/upload-video", {
+        method: "POST",
+        body: serverForm,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.url) return data.url;
+      }
+    } catch (err) {
+      console.warn("Server video upload failed, trying Firebase Storage:", err);
+    }
+
+    // 3. Firebase Storage fallback (useful in serverless environments without Cloudinary)
+    try {
+      const storage = getStorage(app);
+      const safeName = (file.name || "video.mp4").replace(/[^a-zA-Z0-9._-]+/g, "-");
+      const fileRef = storageRef(storage, `videos/${Date.now()}-${safeName}`);
+      await uploadBytes(fileRef, file, { contentType: file.type || "video/mp4" });
+      return await getDownloadURL(fileRef);
+    } catch (err) {
+      console.warn("Firebase Storage video upload failed:", err);
+    }
+
+    // 4. Small inline video fallback (< 750 KB)
+    if (file.size <= 750 * 1024) {
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Failed to read video file"));
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    throw new Error("Could not upload video file. Please check server permissions or paste a video URL.");
   };
 
   const handleLogout = () => {
@@ -754,6 +845,91 @@ export default function AdminDashboardPage() {
       alert("Gallery item deleted.");
     } catch (err) {
       setGallery((prev) => prev.filter((g) => g._id !== id));
+    }
+  };
+
+  // --- Gallery Videos CRUD ---
+  const handleCreateVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (videoSaving) return;
+
+    if (!newVideo.title.trim()) {
+      alert("Please enter a video title.");
+      return;
+    }
+
+    setVideoSaving(true);
+    try {
+      let resolvedVideoUrl = newVideo.videoUrl.trim();
+      if (newVideo.videoFile) {
+        resolvedVideoUrl = await uploadVideoFile(newVideo.videoFile);
+      }
+
+      if (!resolvedVideoUrl) {
+        alert("Please paste a video URL or upload a video file.");
+        return;
+      }
+
+      const added = await apiService.createVideoDirect({
+        title: newVideo.title.trim(),
+        category: normalizeCategory(newVideo.category),
+        videoUrl: resolvedVideoUrl,
+        isHighlightedOnHome: newVideo.isHighlightedOnHome,
+      });
+
+      setVideos((prev) => {
+        const updatedPrev = newVideo.isHighlightedOnHome
+          ? prev.map((v) => ({ ...v, isHighlightedOnHome: false }))
+          : prev;
+        return [added, ...updatedPrev];
+      });
+
+      alert("Video published successfully!");
+      setNewVideo({
+        title: "",
+        category: services[0]?.title || services[0]?.name || "Interior",
+        videoUrl: "",
+        videoFile: null,
+        isHighlightedOnHome: false,
+      });
+      if (videoFileInputRef.current) {
+        videoFileInputRef.current.value = "";
+      }
+    } catch (err: any) {
+      alert(err?.message || "Error uploading video.");
+    } finally {
+      setVideoSaving(false);
+    }
+  };
+
+  const handleToggleHighlightVideo = async (video: any) => {
+    const nextTargetId = video.isHighlightedOnHome ? null : video._id;
+    try {
+      await apiService.setHighlightedHomeVideo(nextTargetId);
+      setVideos((prev) =>
+        prev.map((v) => ({
+          ...v,
+          isHighlightedOnHome: nextTargetId !== null && v._id === nextTargetId,
+        }))
+      );
+    } catch (err) {
+      alert("Failed to update Home highlight video.");
+    }
+  };
+
+  const handleDeleteVideo = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this video?")) return;
+    const target = videos.find((v) => v._id === id);
+    try {
+      await apiService.deleteVideo(id);
+      if (target?.videoUrl?.startsWith("/api/videos/")) {
+        const fileName = target.videoUrl.replace("/api/videos/", "");
+        await fetch(`/api/upload-video?file=${encodeURIComponent(fileName)}`, { method: "DELETE" }).catch(() => {});
+      }
+      setVideos((prev) => prev.filter((v) => v._id !== id));
+      alert("Video deleted.");
+    } catch (err) {
+      setVideos((prev) => prev.filter((v) => v._id !== id));
     }
   };
 
@@ -2905,155 +3081,353 @@ export default function AdminDashboardPage() {
               {/* ── TAB 10: GALLERY MASONRY ── */}
               {activeTab === "gallery" && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  {/* Add Gallery item */}
-                  <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 lg:col-span-1 h-fit shadow-xs">
-                    <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-5 flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-[#89B036]" />
-                      Add Gallery Image
-                    </h3>
-                    <form onSubmit={handleCreateGallery} className="space-y-4">
-                      <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                          Image Caption
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={newGallery.title}
-                          onChange={(e) => setNewGallery({ ...newGallery, title: e.target.value })}
-                          placeholder="e.g. Statuario Marble Flooring"
-                          className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
-                        />
-                      </div>
+                  {/* Left Column: Separate Image & Video Upload Forms */}
+                  <div className="lg:col-span-1 space-y-6">
+                    {/* Add Gallery Image */}
+                    <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 h-fit shadow-xs">
+                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-5 flex items-center gap-2">
+                        <Plus className="w-4 h-4 text-[#89B036]" />
+                        Add Gallery Image
+                      </h3>
+                      <form onSubmit={handleCreateGallery} className="space-y-4">
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Image Caption
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newGallery.title}
+                            onChange={(e) => setNewGallery({ ...newGallery, title: e.target.value })}
+                            placeholder="e.g. Statuario Marble Flooring"
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
+                          />
+                        </div>
 
-                      <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                          Category
-                        </label>
-                        <select
-                          value={newGallery.category}
-                          onChange={(e) => setNewGallery({ ...newGallery, category: e.target.value })}
-                          className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2.5 text-xs text-[#3A3A3A] outline-none"
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Category
+                          </label>
+                          <select
+                            value={newGallery.category}
+                            onChange={(e) => setNewGallery({ ...newGallery, category: e.target.value })}
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2.5 text-xs text-[#3A3A3A] outline-none"
+                          >
+                            {services.length > 0 ? (
+                              services.map((svc: any) => {
+                                const name = svc.title || svc.name || "Service";
+                                return (
+                                  <option key={svc._id || name} value={name}>
+                                    {name}
+                                  </option>
+                                );
+                              })
+                            ) : (
+                              <>
+                                <option value="Interior">Interior</option>
+                                <option value="Landscaping">Landscaping</option>
+                                <option value="Kitchen">Kitchen</option>
+                                <option value="Outdoor">Outdoor</option>
+                              </>
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Paste Image URL
+                          </label>
+                          <input
+                            type="text"
+                            value={newGallery.image}
+                            onChange={(e) => setNewGallery({ ...newGallery, image: e.target.value })}
+                            placeholder="Paste image URL (e.g. https://...)"
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
+                          />
+                        </div>
+
+                        <div className="pt-2">
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            OR Upload Image File
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => setNewGallery({ ...newGallery, imageFile: e.target.files?.[0] || null })}
+                            className="w-full text-[10px] text-gray-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[9px] file:font-bold file:uppercase file:tracking-wider file:bg-[#89B036]/10 file:text-[#89B036] file:cursor-pointer"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={gallerySaving}
+                          className="w-full inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
                         >
-                          {services.length > 0 ? (
-                            services.map((svc: any) => {
-                              const name = svc.title || svc.name || "Service";
-                              return (
-                                <option key={svc._id || name} value={name}>
-                                  {name}
-                                </option>
-                              );
-                            })
-                          ) : (
-                            <>
-                              <option value="Interior">Interior</option>
-                              <option value="Landscaping">Landscaping</option>
-                              <option value="Kitchen">Kitchen</option>
-                              <option value="Outdoor">Outdoor</option>
-                            </>
-                          )}
-                        </select>
-                      </div>
+                          {gallerySaving ? "Publishing..." : "Publish Gallery Image"}
+                        </button>
+                      </form>
+                    </div>
 
-                      <div>
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                          Paste Image URL
+                    {/* Separate Add Gallery Video */}
+                    <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 h-fit shadow-xs">
+                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-5 flex items-center gap-2">
+                        <Film className="w-4 h-4 text-[#89B036]" />
+                        Add Project Video
+                      </h3>
+                      <form onSubmit={handleCreateVideo} className="space-y-4">
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Video Title
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newVideo.title}
+                            onChange={(e) => setNewVideo({ ...newVideo, title: e.target.value })}
+                            placeholder="e.g. Kochi Villa Walkthrough"
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Category
+                          </label>
+                          <select
+                            value={newVideo.category}
+                            onChange={(e) => setNewVideo({ ...newVideo, category: e.target.value })}
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2.5 text-xs text-[#3A3A3A] outline-none"
+                          >
+                            {services.length > 0 ? (
+                              services.map((svc: any) => {
+                                const name = svc.title || svc.name || "Service";
+                                return (
+                                  <option key={`vid-cat-${svc._id || name}`} value={name}>
+                                    {name}
+                                  </option>
+                                );
+                              })
+                            ) : (
+                              <>
+                                <option value="Interior">Interior</option>
+                                <option value="Landscaping">Landscaping</option>
+                                <option value="Kitchen">Kitchen</option>
+                                <option value="Outdoor">Outdoor</option>
+                              </>
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            Paste Video URL
+                          </label>
+                          <input
+                            type="text"
+                            value={newVideo.videoUrl}
+                            onChange={(e) => setNewVideo({ ...newVideo, videoUrl: e.target.value })}
+                            placeholder="Paste video URL (e.g. https://...)"
+                            className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
+                          />
+                        </div>
+
+                        <div className="pt-2">
+                          <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                            OR Upload Video File
+                          </label>
+                          <input
+                            ref={videoFileInputRef}
+                            type="file"
+                            accept="video/*"
+                            onChange={(e) => setNewVideo({ ...newVideo, videoFile: e.target.files?.[0] || null })}
+                            className="w-full text-[10px] text-gray-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[9px] file:font-bold file:uppercase file:tracking-wider file:bg-[#89B036]/10 file:text-[#89B036] file:cursor-pointer"
+                          />
+                        </div>
+
+                        <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={newVideo.isHighlightedOnHome}
+                            onChange={(e) => setNewVideo({ ...newVideo, isHighlightedOnHome: e.target.checked })}
+                            className="w-4 h-4 accent-[#89B036] rounded cursor-pointer"
+                          />
+                          <span className="text-[11px] font-semibold text-[#3A3A3A]">
+                            Highlight on Home Page (autoplays on scroll)
+                          </span>
                         </label>
-                        <input
-                          type="text"
-                          value={newGallery.image}
-                          onChange={(e) => setNewGallery({ ...newGallery, image: e.target.value })}
-                          placeholder="Paste image URL (e.g. https://...)"
-                          className="w-full border-0 border-b-2 border-gray-200 focus:border-[#89B036] focus:ring-0 focus:shadow-sm focus:bg-white transition-all bg-gray-50/50 rounded-t-xl px-3 py-2 text-xs text-[#3A3A3A] outline-none"
-                        />
-                      </div>
 
-                      <div className="pt-2">
-                        <label className="block text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">
-                          OR Upload Image File
-                        </label>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => setNewGallery({ ...newGallery, imageFile: e.target.files?.[0] || null })}
-                          className="w-full text-[10px] text-gray-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[9px] file:font-bold file:uppercase file:tracking-wider file:bg-[#89B036]/10 file:text-[#89B036] file:cursor-pointer"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={gallerySaving}
-                        className="w-full inline-flex items-center justify-center px-6 py-2.5 bg-[#89B036] hover:bg-[#546622] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
-                      >
-                        {gallerySaving ? "Publishing..." : "Publish Gallery Image"}
-                      </button>
-                    </form>
+                        <button
+                          type="submit"
+                          disabled={videoSaving}
+                          className="w-full inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#2B2C2E] hover:bg-[#1A1A1B] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
+                        >
+                          <Film className="w-3.5 h-3.5 text-[#89B036]" />
+                          {videoSaving ? "Uploading Video..." : "Publish Gallery Video"}
+                        </button>
+                      </form>
+                    </div>
                   </div>
 
-                  {/* Gallery Items — grouped by category */}
-                  <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 lg:col-span-2 shadow-xs">
-                    <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-6">
-                      Masonry Gallery Assets ({gallery.length})
-                    </h3>
+                  {/* Right Column: Separate Images & Videos Lists */}
+                  <div className="lg:col-span-2 space-y-6">
+                    {/* Separate Videos Manager */}
+                    <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 shadow-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                        <div>
+                          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                            <Film className="w-4 h-4 text-[#89B036]" />
+                            Gallery &amp; Project Videos ({videos.length})
+                          </h3>
+                          <p className="text-[10px] text-gray-400 mt-1">
+                            Shown separately in Projects. Highlight one video to autoplay when scrolled on the Home page.
+                          </p>
+                        </div>
+                      </div>
 
-                    {gallery.length === 0 ? (
-                      <p className="text-xs text-gray-400 text-center py-10">No gallery images yet. Add one using the form.</p>
-                    ) : (
-                      (() => {
-                        // Group gallery items by category
-                        const grouped: Record<string, typeof gallery> = {};
-                        gallery.forEach((g) => {
-                          const cat = g.category || "Uncategorised";
-                          if (!grouped[cat]) grouped[cat] = [];
-                          grouped[cat].push(g);
-                        });
-                        return Object.entries(grouped).map(([cat, items]) => (
-                          <div key={cat} className="mb-10 last:mb-0">
-                            {/* Category header */}
-                            <div className="flex items-center gap-3 mb-4">
-                              <span className="text-[10px] font-bold uppercase tracking-widest text-[#89B036] bg-[#89B036]/10 border border-[#89B036]/20 px-3 py-1 rounded-full">
-                                {cat}
-                              </span>
-                              <span className="text-[10px] text-gray-400 font-medium">{items.length} image{items.length !== 1 ? "s" : ""}</span>
-                              <div className="flex-1 h-px bg-[#EBEAE5]" />
-                            </div>
+                      {videos.length === 0 ? (
+                        <p className="text-xs text-gray-400 text-center py-8">
+                          No videos uploaded yet. Add one using the Add Project Video form.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {videos.map((v) => {
+                            const parsed = parseVideoSource(v.videoUrl);
+                            return (
+                              <div
+                                key={v._id}
+                                className={`rounded-2xl overflow-hidden border transition-all bg-gray-50 flex flex-col justify-between ${
+                                  v.isHighlightedOnHome
+                                    ? "border-[#89B036] ring-2 ring-[#89B036]/20 shadow-md"
+                                    : "border-[#EBEAE5] shadow-sm"
+                                }`}
+                              >
+                                <div className="relative aspect-video w-full bg-black">
+                                  {parsed.type === "youtube" ? (
+                                    <iframe
+                                      src={`${parsed.embedUrl}?rel=0`}
+                                      title={v.title}
+                                      allowFullScreen
+                                      className="w-full h-full border-0"
+                                    />
+                                  ) : (
+                                    <video
+                                      src={parsed.url}
+                                      controls
+                                      playsInline
+                                      preload="metadata"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  )}
+                                  {v.isHighlightedOnHome && (
+                                    <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#89B036] text-white text-[9px] font-bold uppercase tracking-wider shadow">
+                                      <HighlightIcon className="w-3 h-3" />
+                                      Home Highlight
+                                    </span>
+                                  )}
+                                </div>
 
-                            {/* Images grid — 2 cols on mobile, 3 on tablet, 4 on desktop */}
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                              {items.map((g) => (
-                                <div key={g._id} className="group relative rounded-2xl overflow-hidden border border-[#EBEAE5] shadow-sm hover:shadow-md transition-all bg-gray-50">
-                                  {/* Large image */}
-                                  <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
-                                    {g.image ? (
-                                      <img
-                                        src={g.image}
-                                        alt={g.title}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                        onError={(e) => { e.currentTarget.style.display = "none"; }}
-                                      />
-                                    ) : (
-                                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">No image</div>
-                                    )}
-                                  </div>
-
-                                  {/* Caption + delete */}
-                                  <div className="p-2.5 flex items-center justify-between gap-2">
-                                    <p className="text-[11px] font-semibold text-[#3A3A3A] leading-tight truncate flex-1">{g.title}</p>
+                                <div className="p-3 space-y-2.5 bg-white">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-[#3A3A3A] truncate">{v.title}</p>
+                                      <span className="inline-block text-[9px] font-bold uppercase tracking-wider text-[#89B036]">
+                                        {v.category || "Interior"}
+                                      </span>
+                                    </div>
                                     <button
-                                      onClick={() => handleDeleteGallery(g._id)}
+                                      onClick={() => handleDeleteVideo(v._id)}
                                       className="shrink-0 p-1.5 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg border border-red-100 transition-colors cursor-pointer"
-                                      title="Delete image"
+                                      title="Delete video"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleHighlightVideo(v)}
+                                    className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+                                      v.isHighlightedOnHome
+                                        ? "bg-[#89B036] text-white border-[#89B036]"
+                                        : "bg-gray-50 hover:bg-[#89B036]/10 text-[#3A3A3A] border-[#EBEAE5] hover:border-[#89B036]"
+                                    }`}
+                                  >
+                                    <Star className={`w-3 h-3 ${v.isHighlightedOnHome ? "fill-white" : ""}`} />
+                                    {v.isHighlightedOnHome ? "Highlighted on Home (Click to Unset)" : "Highlight on Home"}
+                                  </button>
                                 </div>
-                              ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Gallery Images — grouped by category */}
+                    <div className="bg-white border border-[#EBEAE5] rounded-3xl p-6 shadow-xs">
+                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-6">
+                        Masonry Gallery Assets ({gallery.length})
+                      </h3>
+
+                      {gallery.length === 0 ? (
+                        <p className="text-xs text-gray-400 text-center py-10">No gallery images yet. Add one using the form.</p>
+                      ) : (
+                        (() => {
+                          // Group gallery items by category
+                          const grouped: Record<string, typeof gallery> = {};
+                          gallery.forEach((g) => {
+                            const cat = g.category || "Uncategorised";
+                            if (!grouped[cat]) grouped[cat] = [];
+                            grouped[cat].push(g);
+                          });
+                          return Object.entries(grouped).map(([cat, items]) => (
+                            <div key={cat} className="mb-10 last:mb-0">
+                              {/* Category header */}
+                              <div className="flex items-center gap-3 mb-4">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-[#89B036] bg-[#89B036]/10 border border-[#89B036]/20 px-3 py-1 rounded-full">
+                                  {cat}
+                                </span>
+                                <span className="text-[10px] text-gray-400 font-medium">{items.length} image{items.length !== 1 ? "s" : ""}</span>
+                                <div className="flex-1 h-px bg-[#EBEAE5]" />
+                              </div>
+
+                              {/* Images grid — 2 cols on mobile, 3 on tablet, 4 on desktop */}
+                              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {items.map((g) => (
+                                  <div key={g._id} className="group relative rounded-2xl overflow-hidden border border-[#EBEAE5] shadow-sm hover:shadow-md transition-all bg-gray-50">
+                                    {/* Large image */}
+                                    <div className="aspect-[4/3] w-full overflow-hidden bg-gray-100">
+                                      {g.image ? (
+                                        <img
+                                          src={g.image}
+                                          alt={g.title}
+                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                          onError={(e) => { e.currentTarget.style.display = "none"; }}
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">No image</div>
+                                      )}
+                                    </div>
+
+                                    {/* Caption + delete */}
+                                    <div className="p-2.5 flex items-center justify-between gap-2">
+                                      <p className="text-[11px] font-semibold text-[#3A3A3A] leading-tight truncate flex-1">{g.title}</p>
+                                      <button
+                                        onClick={() => handleDeleteGallery(g._id)}
+                                        className="shrink-0 p-1.5 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg border border-red-100 transition-colors cursor-pointer"
+                                        title="Delete image"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
-                          </div>
-                        ));
-                      })()
-                    )}
+                          ));
+                        })()
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

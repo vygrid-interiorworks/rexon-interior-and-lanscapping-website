@@ -6,6 +6,7 @@ import { X, ChevronLeft, ChevronRight, User, Maximize2, Calendar, Briefcase, Ham
 import Link from "next/link";
 import { apiService, normalizeCategory } from "@/lib/api";
 import ImageLightbox from "@/components/ui/ImageLightbox";
+import { ProjectVideosGrid, type VideoItem } from "@/components/videos/ProjectVideos";
 
 type Project = {
   id: string | number;
@@ -150,6 +151,7 @@ const staticProjects: Project[] = [
 
 export default function ProjectsPage() {
   const [projectList, setProjectList] = useState<Project[]>(staticProjects);
+  const [videoList, setVideoList] = useState<VideoItem[]>([]);
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [activeImgIndex, setActiveImgIndex] = useState(0);
@@ -165,10 +167,22 @@ export default function ProjectsPage() {
           setHideAllContent(settingsData.hideAllProjectContent);
         }
 
-        const [remoteProjects, remoteGallery] = await Promise.all([
+        const [remoteProjects, remoteGallery, remoteVideos] = await Promise.all([
           apiService.getProjects().catch(() => []),
           apiService.getGallery().catch(() => []),
+          apiService.getVideos().catch(() => []),
         ]);
+
+        const normalizedVideos: VideoItem[] = (remoteVideos || [])
+          .filter((v: any) => v.videoUrl)
+          .map((v: any) => ({
+            _id: v._id,
+            title: v.title || "Project Video",
+            category: normalizeCategory((v.category || "Interior").trim()),
+            videoUrl: v.videoUrl,
+            isHighlightedOnHome: Boolean(v.isHighlightedOnHome),
+          }));
+        setVideoList(normalizedVideos);
 
         const normalizedProjects: Project[] = (remoteProjects || []).map((p: any, idx: number) => {
           const cat = normalizeCategory((p.category || "Interior").trim());
@@ -310,6 +324,21 @@ export default function ProjectsPage() {
       {/* Main Grid */}
       <section className="py-16 bg-[#F5F5F3]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Videos First */}
+          <ProjectVideosGrid videos={videoList} activeCategory={activeCategory} />
+
+          {/* Photos Section */}
+          {videoList.length > 0 && (
+            <div className="text-center mb-8">
+              <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-1">
+                Project Photos
+              </span>
+              <h3 className="text-3xl sm:text-4xl font-megalky font-normal text-[#2B2C2E]">
+                Completed Photography
+              </h3>
+            </div>
+          )}
+
           {/* Filter */}
           <div className="flex flex-wrap justify-center gap-3 mb-12">
             {categories.map((c) => (

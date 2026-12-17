@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight, User, Maximize2, Calendar, Briefcase, Hammer, Leaf } from "lucide-react";
-import { apiService } from "@/lib/api";
+import { apiService, normalizeCategory } from "@/lib/api";
 import ImageLightbox from "@/components/ui/ImageLightbox";
+import { HighlightedHomeVideo, ProjectVideosGrid, type VideoItem } from "@/components/videos/ProjectVideos";
 
 type Project = {
   id: string | number;
@@ -150,6 +151,7 @@ const staticProjects: Project[] = [
 
 export default function RecentWork() {
   const [projectList, setProjectList] = useState<Project[]>(staticProjects);
+  const [videoList, setVideoList] = useState<VideoItem[]>([]);
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [activeImgIndex, setActiveImgIndex] = useState(0);
@@ -164,13 +166,25 @@ export default function RecentWork() {
           setHideAllContent(settingsData.hideAllProjectContent);
         }
 
-        const [remoteProjects, remoteGallery] = await Promise.all([
+        const [remoteProjects, remoteGallery, remoteVideos] = await Promise.all([
           apiService.getProjects().catch(() => []),
           apiService.getGallery().catch(() => []),
+          apiService.getVideos().catch(() => []),
         ]);
 
+        const normalizedVideos: VideoItem[] = (remoteVideos || [])
+          .filter((v: any) => v.videoUrl)
+          .map((v: any) => ({
+            _id: v._id,
+            title: v.title || "Project Video",
+            category: normalizeCategory((v.category || "Interior").trim()),
+            videoUrl: v.videoUrl,
+            isHighlightedOnHome: Boolean(v.isHighlightedOnHome),
+          }));
+        setVideoList(normalizedVideos);
+
         const normalizedProjects: Project[] = (remoteProjects || []).map((p: any, idx: number) => {
-          const cat = (p.category || "Interior").trim();
+          const cat = normalizeCategory((p.category || "Interior").trim());
           const img = p.img || p.image || (Array.isArray(p.images) && p.images[0]) || "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80";
           return {
             id: p._id || `proj-${idx + 1}`,
@@ -196,7 +210,7 @@ export default function RecentWork() {
         const normalizedGallery: Project[] = (remoteGallery || [])
           .filter((g: any) => g.image && !existingImgs.has(g.image))
           .map((g: any, idx: number) => {
-            const cat = (g.category || "Interior").trim();
+            const cat = normalizeCategory((g.category || "Interior").trim());
             return {
               id: g._id || `gal-${idx + 1}`,
               title: g.title || cat,
@@ -310,6 +324,33 @@ export default function RecentWork() {
             A curated showcase of our finest interior and landscaping transformations across Kerala.
           </p>
         </motion.div>
+
+        {/* Highlighted Home Video (Autoplays on scroll) */}
+        <HighlightedHomeVideo
+          video={videoList.find((v) => v.isHighlightedOnHome) || null}
+        />
+
+        {/* Other Project Videos First (before Photos) */}
+        <ProjectVideosGrid
+          videos={
+            videoList.some((v) => v.isHighlightedOnHome)
+              ? videoList.filter((v) => !v.isHighlightedOnHome)
+              : videoList
+          }
+          activeCategory={activeCategory}
+        />
+
+        {/* Photos Section */}
+        {videoList.length > 0 && (
+          <div className="text-center mb-8">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-1">
+              Project Photos
+            </span>
+            <h3 className="text-3xl sm:text-4xl font-megalky font-normal text-[#2B2C2E]">
+              Completed Photography
+            </h3>
+          </div>
+        )}
 
         {/* Filter Tabs */}
         <div className="flex flex-wrap justify-center gap-3 mb-12">

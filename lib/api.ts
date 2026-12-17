@@ -887,6 +887,76 @@ export const apiService = {
     await deleteDoc(doc(db, "packages", id));
     return { success: true };
   },
+
+  // ─── Gallery / Project Videos ─────────────────────────────────────────────
+  getVideos: async () => {
+    try {
+      const snap = await getDocs(collection(db, "videos"));
+      const list = snap.docs.map((d) => serializeDoc(d.id, d.data()));
+      return list.sort(
+        (a: any, b: any) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt)
+      );
+    } catch (err) {
+      console.error("Failed fetching videos:", err);
+      return [];
+    }
+  },
+
+  createVideoDirect: async (video: {
+    title: string;
+    category: string;
+    videoUrl: string;
+    isHighlightedOnHome?: boolean;
+  }) => {
+    const clean = stripUndefined({
+      title: (video.title || "").trim(),
+      category: normalizeCategory(video.category || "Interior"),
+      videoUrl: (video.videoUrl || "").trim(),
+      isHighlightedOnHome: Boolean(video.isHighlightedOnHome),
+    });
+
+    if (clean.isHighlightedOnHome) {
+      const existingSnap = await getDocs(collection(db, "videos"));
+      const batch = writeBatch(db);
+      let hasChanges = false;
+      existingSnap.docs.forEach((d) => {
+        if (d.data()?.isHighlightedOnHome) {
+          batch.update(doc(db, "videos", d.id), { isHighlightedOnHome: false });
+          hasChanges = true;
+        }
+      });
+      if (hasChanges) {
+        await batch.commit();
+      }
+    }
+
+    const ref = await addDoc(collection(db, "videos"), {
+      ...clean,
+      createdAt: serverTimestamp(),
+    });
+    return { _id: ref.id, ...clean };
+  },
+
+  setHighlightedHomeVideo: async (targetId: string | null) => {
+    const snap = await getDocs(collection(db, "videos"));
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => {
+      const shouldHighlight = targetId !== null && d.id === targetId;
+      if (Boolean(d.data()?.isHighlightedOnHome) !== shouldHighlight) {
+        batch.update(doc(db, "videos", d.id), {
+          isHighlightedOnHome: shouldHighlight,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+    await batch.commit();
+    return { success: true, highlightedId: targetId };
+  },
+
+  deleteVideo: async (id: string) => {
+    await deleteDoc(doc(db, "videos", id));
+    return { success: true };
+  },
 };
 
 export default db;

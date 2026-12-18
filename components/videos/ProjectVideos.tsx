@@ -144,7 +144,7 @@ export function HighlightedHomeVideo({ video }: { video: VideoItem | null }) {
         )}
       </div>
 
-      <div className="relative aspect-video w-full bg-black">
+      <div className={`relative w-full bg-black flex items-center justify-center ${parsed.type === "youtube" ? "aspect-video" : ""}`}>
         {parsed.type === "youtube" ? (
           hasActivated ? (
             <iframe
@@ -170,7 +170,7 @@ export function HighlightedHomeVideo({ video }: { video: VideoItem | null }) {
             preload="metadata"
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
-            className="w-full h-full object-cover"
+            className="w-full h-auto max-h-[75vh] object-contain"
           />
         )}
       </div>
@@ -259,7 +259,7 @@ export function ProjectVideosGrid({
               key={video._id}
               className="rounded-3xl overflow-hidden bg-white border-2 border-white shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col"
             >
-              <div className="relative aspect-video w-full bg-black overflow-hidden">
+              <div className="relative aspect-[4/3] w-full bg-black overflow-hidden flex items-center justify-center">
                 {parsed.type === "youtube" ? (
                   <iframe
                     src={`${parsed.embedUrl}?rel=0`}
@@ -274,7 +274,7 @@ export function ProjectVideosGrid({
                     controls
                     playsInline
                     preload="metadata"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                   />
                 )}
               </div>

@@ -970,7 +970,8 @@ export const apiService = {
       );
     }
 
-    const CHUNK_SIZE = 384 * 1024;
+    const CHUNK_SIZE = 640 * 1024; // ~874 KB base64 (< 1 MiB Firestore doc limit)
+    const CONCURRENCY = 6;
     const totalSize = file.size;
     const totalChunks = Math.max(1, Math.ceil(totalSize / CHUNK_SIZE));
     const uploadId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1001,20 +1002,30 @@ export const apiService = {
         reader.readAsDataURL(blob);
       });
 
-    for (let i = 0; i < totalChunks; i++) {
-      const start = i * CHUNK_SIZE;
-      const end = Math.min(totalSize, start + CHUNK_SIZE);
-      const base64 = await readSliceBase64(file.slice(start, end));
-      await setDoc(doc(db, "videoChunks", `${uploadId}_${i}`), {
-        uploadId,
-        index: i,
-        data: base64,
-        size: end - start,
-      });
-      if (onProgress) {
-        onProgress(Math.round(((i + 1) / totalChunks) * 100));
+    let nextIndex = 0;
+    let completed = 0;
+
+    const uploadWorker = async () => {
+      while (nextIndex < totalChunks) {
+        const i = nextIndex++;
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(totalSize, start + CHUNK_SIZE);
+        const base64 = await readSliceBase64(file.slice(start, end));
+        await setDoc(doc(db, "videoChunks", `${uploadId}_${i}`), {
+          uploadId,
+          index: i,
+          data: base64,
+          size: end - start,
+        });
+        completed += 1;
+        if (onProgress) {
+          onProgress(Math.round((completed / totalChunks) * 100));
+        }
       }
-    }
+    };
+
+    const workerCount = Math.min(CONCURRENCY, totalChunks);
+    await Promise.all(Array.from({ length: workerCount }, () => uploadWorker()));
 
     await setDoc(doc(db, "videoUploads", uploadId), {
       uploadId,

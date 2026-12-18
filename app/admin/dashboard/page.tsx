@@ -454,33 +454,42 @@ export default function AdminDashboardPage() {
 
     if (isLocalHost || file.size <= 4 * 1024 * 1024) {
       try {
-        const serverForm = new FormData();
-        serverForm.append("file", file);
-        const res = await fetch("/api/upload-video", {
-          method: "POST",
-          body: serverForm,
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.url) return data.url;
+        // Fast 0-byte writability probe so mobile never uploads MBs to a read-only server
+        const checkRes = await fetch("/api/upload-video", { method: "GET" });
+        const checkData = checkRes.ok ? await checkRes.json().catch(() => ({})) : {};
+        if (checkData?.writable) {
+          const serverForm = new FormData();
+          serverForm.append("file", file);
+          const res = await fetch("/api/upload-video", {
+            method: "POST",
+            body: serverForm,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.url) return data.url;
+          }
         }
       } catch (err) {
         console.warn("Server video upload failed, trying cloud storage:", err);
       }
     }
 
-    // 3. Firebase Storage fallback (useful in serverless environments without Cloudinary)
-    try {
-      const storage = getStorage(app);
-      const safeName = (file.name || "video.mp4").replace(/[^a-zA-Z0-9._-]+/g, "-");
-      const fileRef = storageRef(storage, `videos/${Date.now()}-${safeName}`);
-      await uploadBytes(fileRef, file, { contentType: file.type || "video/mp4" });
-      return await getDownloadURL(fileRef);
-    } catch (err) {
-      console.warn("Firebase Storage video upload failed, trying Firestore chunked upload:", err);
+    // 3. Firebase Storage fallback (only when Storage bucket env is explicitly configured, short retry cap)
+    if (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET && process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
+      try {
+        const storage = getStorage(app);
+        storage.maxUploadRetryTime = 5000;
+        storage.maxOperationRetryTime = 5000;
+        const safeName = (file.name || "video.mp4").replace(/[^a-zA-Z0-9._-]+/g, "-");
+        const fileRef = storageRef(storage, `videos/${Date.now()}-${safeName}`);
+        await uploadBytes(fileRef, file, { contentType: file.type || "video/mp4" });
+        return await getDownloadURL(fileRef);
+      } catch (err) {
+        console.warn("Firebase Storage video upload failed, trying Firestore chunked upload:", err);
+      }
     }
 
-    // 4. Chunked Firestore upload (works on mobile & serverless up to 25 MB without extra config)
+    // 4. Fast 6x-parallel chunked Firestore upload (works on mobile & serverless up to 25 MB)
     return await apiService.uploadVideoChunksToFirestore(file, (pct) => {
       setVideoUploadProgress(pct);
     });
@@ -3327,7 +3336,7 @@ export default function AdminDashboardPage() {
                                       controls
                                       playsInline
                                       preload="metadata"
-                                      className="w-full h-full object-cover"
+                                      className="w-full h-full object-contain"
                                     />
                                   )}
                                   {v.isHighlightedOnHome && (

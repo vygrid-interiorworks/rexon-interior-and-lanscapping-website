@@ -15,6 +15,21 @@ function sanitizeFilename(originalName: string): string {
   return `${Date.now()}-${safeBase}${ext}`;
 }
 
+export async function GET() {
+  if (process.env.VERCEL === "1") {
+    return NextResponse.json({ writable: false });
+  }
+  try {
+    await fs.mkdir(VIDEOS_DIR, { recursive: true });
+    const probe = path.join(VIDEOS_DIR, `.probe-${Date.now()}`);
+    await fs.writeFile(probe, "ok");
+    await fs.unlink(probe);
+    return NextResponse.json({ writable: true });
+  } catch {
+    return NextResponse.json({ writable: false });
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();

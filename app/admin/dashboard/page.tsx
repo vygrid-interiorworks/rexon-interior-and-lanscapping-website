@@ -249,6 +249,7 @@ export default function AdminDashboardPage() {
   });
 
   const [videoSaving, setVideoSaving] = useState(false);
+  const [videoUploadProgress, setVideoUploadProgress] = useState<number | null>(null);
   const videoFileInputRef = useRef<HTMLInputElement | null>(null);
   const [newVideo, setNewVideo] = useState({
     title: "",
@@ -439,24 +440,33 @@ export default function AdminDashboardPage() {
           if (data.secure_url) return data.secure_url;
         }
       } catch (err) {
-        console.warn("Cloudinary video upload failed, trying server upload:", err);
+        console.warn("Cloudinary video upload failed, trying next method:", err);
       }
     }
 
     // 2. Next.js local/node server upload (/api/upload-video -> public/uploads/videos)
-    try {
-      const serverForm = new FormData();
-      serverForm.append("file", file);
-      const res = await fetch("/api/upload-video", {
-        method: "POST",
-        body: serverForm,
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.url) return data.url;
+    // Skip >4MB direct server POST on remote serverless hosts (e.g. Vercel 4.5MB limit) to avoid 413 errors
+    const host = typeof window !== "undefined" ? window.location.hostname : "";
+    const isLocalHost =
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+
+    if (isLocalHost || file.size <= 4 * 1024 * 1024) {
+      try {
+        const serverForm = new FormData();
+        serverForm.append("file", file);
+        const res = await fetch("/api/upload-video", {
+          method: "POST",
+          body: serverForm,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.url) return data.url;
+        }
+      } catch (err) {
+        console.warn("Server video upload failed, trying cloud storage:", err);
       }
-    } catch (err) {
-      console.warn("Server video upload failed, trying Firebase Storage:", err);
     }
 
     // 3. Firebase Storage fallback (useful in serverless environments without Cloudinary)
@@ -467,20 +477,13 @@ export default function AdminDashboardPage() {
       await uploadBytes(fileRef, file, { contentType: file.type || "video/mp4" });
       return await getDownloadURL(fileRef);
     } catch (err) {
-      console.warn("Firebase Storage video upload failed:", err);
+      console.warn("Firebase Storage video upload failed, trying Firestore chunked upload:", err);
     }
 
-    // 4. Small inline video fallback (< 750 KB)
-    if (file.size <= 750 * 1024) {
-      return await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("Failed to read video file"));
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(file);
-      });
-    }
-
-    throw new Error("Could not upload video file. Please check server permissions or paste a video URL.");
+    // 4. Chunked Firestore upload (works on mobile & serverless up to 25 MB without extra config)
+    return await apiService.uploadVideoChunksToFirestore(file, (pct) => {
+      setVideoUploadProgress(pct);
+    });
   };
 
   const handleLogout = () => {
@@ -859,6 +862,7 @@ export default function AdminDashboardPage() {
     }
 
     setVideoSaving(true);
+    setVideoUploadProgress(null);
     try {
       let resolvedVideoUrl = newVideo.videoUrl.trim();
       if (newVideo.videoFile) {
@@ -899,6 +903,7 @@ export default function AdminDashboardPage() {
       alert(err?.message || "Error uploading video.");
     } finally {
       setVideoSaving(false);
+      setVideoUploadProgress(null);
     }
   };
 
@@ -922,7 +927,10 @@ export default function AdminDashboardPage() {
     const target = videos.find((v) => v._id === id);
     try {
       await apiService.deleteVideo(id);
-      if (target?.videoUrl?.startsWith("/api/videos/")) {
+      if (target?.videoUrl?.startsWith("/api/videos/db-")) {
+        const uploadId = target.videoUrl.replace("/api/videos/db-", "");
+        await apiService.deleteChunkedVideo(uploadId).catch(() => {});
+      } else if (target?.videoUrl?.startsWith("/api/videos/")) {
         const fileName = target.videoUrl.replace("/api/videos/", "");
         await fetch(`/api/upload-video?file=${encodeURIComponent(fileName)}`, { method: "DELETE" }).catch(() => {});
       }
@@ -3262,7 +3270,11 @@ export default function AdminDashboardPage() {
                           className="w-full inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#2B2C2E] hover:bg-[#1A1A1B] disabled:opacity-60 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-sm transition-all mt-2 cursor-pointer"
                         >
                           <Film className="w-3.5 h-3.5 text-[#89B036]" />
-                          {videoSaving ? "Uploading Video..." : "Publish Gallery Video"}
+                          {videoSaving
+                            ? videoUploadProgress !== null
+                              ? `Uploading Video (${videoUploadProgress}%)...`
+                              : "Uploading Video..."
+                            : "Publish Gallery Video"}
                         </button>
                       </form>
                     </div>

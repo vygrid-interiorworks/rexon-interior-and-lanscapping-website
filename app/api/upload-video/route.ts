@@ -3,7 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 
 const VIDEOS_DIR = path.join(process.cwd(), "public", "uploads", "videos");
-const ALLOWED_EXTS = new Set([".mp4", ".webm", ".mov", ".m4v", ".ogg", ".avi", ".mkv"]);
+const ALLOWED_EXTS = new Set([".mp4", ".webm", ".mov", ".m4v", ".ogg", ".avi", ".mkv", ".3gp"]);
 
 function sanitizeFilename(originalName: string): string {
   const parsed = path.parse(originalName || "video.mp4");
@@ -24,7 +24,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No video file provided." }, { status: 400 });
     }
 
-    if (file.type && !file.type.startsWith("video/")) {
+    const ext = path.extname(file.name || "").toLowerCase();
+    const isVideoMime = !file.type || file.type.startsWith("video/") || file.type === "application/octet-stream";
+    if (!isVideoMime && !ALLOWED_EXTS.has(ext)) {
       return NextResponse.json({ error: "Only video files are allowed." }, { status: 400 });
     }
 

@@ -957,6 +957,91 @@ export const apiService = {
     await deleteDoc(doc(db, "videos", id));
     return { success: true };
   },
+
+  uploadVideoChunksToFirestore: async (
+    file: File,
+    onProgress?: (pct: number) => void
+  ): Promise<string> => {
+    const MAX_CHUNKED_BYTES = 25 * 1024 * 1024;
+    if (file.size > MAX_CHUNKED_BYTES) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      throw new Error(
+        `Video is ${sizeMb} MB. Without Cloudinary or Firebase Storage enabled, direct uploads support up to 25 MB — please compress the video or paste a YouTube/video URL.`
+      );
+    }
+
+    const CHUNK_SIZE = 384 * 1024;
+    const totalSize = file.size;
+    const totalChunks = Math.max(1, Math.ceil(totalSize / CHUNK_SIZE));
+    const uploadId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const ext = (file.name || "").split(".").pop()?.toLowerCase() || "";
+    const extMimeMap: Record<string, string> = {
+      mp4: "video/mp4",
+      m4v: "video/mp4",
+      mov: "video/quicktime",
+      webm: "video/webm",
+      ogg: "video/ogg",
+      "3gp": "video/3gpp",
+    };
+    const contentType =
+      file.type && file.type.startsWith("video/")
+        ? file.type
+        : extMimeMap[ext] || "video/mp4";
+
+    const readSliceBase64 = (blob: Blob) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Failed reading video chunk"));
+        reader.onload = () => {
+          const result = (reader.result as string) || "";
+          const commaIdx = result.indexOf(",");
+          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+        };
+        reader.readAsDataURL(blob);
+      });
+
+    for (let i = 0; i < totalChunks; i++) {
+      const start = i * CHUNK_SIZE;
+      const end = Math.min(totalSize, start + CHUNK_SIZE);
+      const base64 = await readSliceBase64(file.slice(start, end));
+      await setDoc(doc(db, "videoChunks", `${uploadId}_${i}`), {
+        uploadId,
+        index: i,
+        data: base64,
+        size: end - start,
+      });
+      if (onProgress) {
+        onProgress(Math.round(((i + 1) / totalChunks) * 100));
+      }
+    }
+
+    await setDoc(doc(db, "videoUploads", uploadId), {
+      uploadId,
+      filename: file.name || "video.mp4",
+      totalSize,
+      chunkSize: CHUNK_SIZE,
+      totalChunks,
+      contentType,
+      createdAt: serverTimestamp(),
+    });
+
+    return `/api/videos/db-${uploadId}`;
+  },
+
+  deleteChunkedVideo: async (uploadId: string) => {
+    const snap = await getDocs(
+      query(collection(db, "videoChunks"), where("uploadId", "==", uploadId))
+    );
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = writeBatch(db);
+      docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    await deleteDoc(doc(db, "videoUploads", uploadId)).catch(() => {});
+    return { success: true };
+  },
 };
 
 export default db;

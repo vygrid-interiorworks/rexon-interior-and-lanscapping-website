@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Phone, Mail, MapPin, Clock, Send, CheckCircle2, MessageSquare, Sparkles, Leaf } from "lucide-react";
 import { apiService } from "@/lib/api";
+import { isValidPhoneNumber, useSpamGuard } from "@/lib/spamGuard";
+import SpamHoneypot from "@/components/ui/SpamHoneypot";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 
 export default function ContactPage() {
@@ -15,6 +17,7 @@ export default function ContactPage() {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const { honeypot, setHoneypot, markInteracted, resetGuard, getSpamMeta } = useSpamGuard();
   const [settings, setSettings] = useState({
     phone: "8848816939",
     email: "interiors.rexon@gmail.com",
@@ -54,23 +57,29 @@ export default function ContactPage() {
   }, []);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !phone) {
+    if (!name.trim() || !phone.trim()) {
       alert("Name and Phone number are required.");
+      return;
+    }
+    if (!isValidPhoneNumber(phone)) {
+      alert("Please enter a valid phone number.");
       return;
     }
 
     try {
       setSubmitting(true);
       const enquiry = {
-        name,
-        email,
-        phone,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
         service,
-        message,
+        message: message.trim(),
         source: "Contact Page",
+        ...getSpamMeta(),
       };
 
       await apiService.submitEnquiry(enquiry);
+      resetGuard();
       setSuccess(true);
       setName("");
       setEmail("");
@@ -206,7 +215,13 @@ export default function ContactPage() {
                 </p>
               </motion.div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form
+                onSubmit={handleSubmit}
+                onFocus={markInteracted}
+                onChange={markInteracted}
+                className="space-y-6 relative"
+              >
+                <SpamHoneypot value={honeypot} onChange={setHoneypot} />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Name */}
                   <div>

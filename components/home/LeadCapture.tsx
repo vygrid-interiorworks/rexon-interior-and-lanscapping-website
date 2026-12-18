@@ -5,6 +5,8 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Phone, ArrowRight, CheckCircle2, Leaf } from "lucide-react";
 import { apiService } from "@/lib/api";
+import { isValidPhoneNumber, useSpamGuard } from "@/lib/spamGuard";
+import SpamHoneypot from "@/components/ui/SpamHoneypot";
 
 export default function LeadCapture() {
   const [submitted, setSubmitted] = useState(false);
@@ -14,6 +16,7 @@ export default function LeadCapture() {
   const [serviceSelected, setServiceSelected] = useState("Interior Design");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const { honeypot, setHoneypot, markInteracted, resetGuard, getSpamMeta } = useSpamGuard();
 
   const [settings, setSettings] = useState({
     ctaHeading: "Ready to Transform\nYour Space?",
@@ -63,18 +66,24 @@ export default function LeadCapture() {
       alert("Name and Phone number are required.");
       return;
     }
+    if (!isValidPhoneNumber(phone)) {
+      alert("Please enter a valid phone number.");
+      return;
+    }
 
     try {
       setLoading(true);
       const enquiry = {
-        name: name,
-        phone: phone,
-        email: email,
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
         service: serviceSelected || "Interior Design",
-        message: message || "Enquiry submitted from Ready to Transform Your Space section.",
+        message: message.trim() || "Enquiry submitted from Ready to Transform Your Space section.",
         source: "Contact Page",
+        ...getSpamMeta(),
       };
       await apiService.submitEnquiry(enquiry);
+      resetGuard();
       setSubmitted(true);
     } catch (err) {
       console.error("Enquiry submission error:", err);
@@ -141,8 +150,11 @@ export default function LeadCapture() {
               ) : (
                 <form
                   onSubmit={handleSubmit}
-                  className="bg-white border border-[#DCE8CC] rounded-3xl p-6 sm:p-8 space-y-3.5 shadow-xl"
+                  onFocus={markInteracted}
+                  onChange={markInteracted}
+                  className="bg-white border border-[#DCE8CC] rounded-3xl p-6 sm:p-8 space-y-3.5 shadow-xl relative"
                 >
+                  <SpamHoneypot value={honeypot} onChange={setHoneypot} />
                   <h3 className="text-xl font-megalky font-bold text-[#2B2C2E] mb-1">Send an Enquiry</h3>
                   
                   <div>

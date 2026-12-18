@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import WhatsAppIcon from "@/components/ui/WhatsAppIcon";
 import { apiService } from "@/lib/api";
+import { isValidPhoneNumber, useSpamGuard } from "@/lib/spamGuard";
+import SpamHoneypot from "@/components/ui/SpamHoneypot";
 
 type Step = "details" | "type" | "budget" | "style" | "success";
 
@@ -47,6 +49,7 @@ export default function GetQuotePage() {
   // Loading & Submission
   const [submitting, setSubmitting] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState("918848816939");
+  const { honeypot, setHoneypot, markInteracted, resetGuard, getSpamMeta } = useSpamGuard();
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -74,9 +77,14 @@ export default function GetQuotePage() {
   };
 
   const handleNext = () => {
+    markInteracted();
     if (currentStep === "details") {
-      if (!name || !phone) {
+      if (!name.trim() || !phone.trim()) {
         alert("Please fill in your Name and Phone number to continue.");
+        return;
+      }
+      if (!isValidPhoneNumber(phone)) {
+        alert("Please enter a valid phone number.");
         return;
       }
       setCurrentStep("type");
@@ -108,15 +116,17 @@ Additional details: ${specialRequirements || "None"}
       `.trim();
 
       const enquiry = {
-        name,
-        email,
-        phone,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
         service: projectType,
         message: messageDetails,
         source: "Quote Wizard",
+        ...getSpamMeta(),
       };
 
       await apiService.submitEnquiry(enquiry);
+      resetGuard();
       setCurrentStep("success");
     } catch (err) {
       console.error("Backend error submitting quote enquiry, simulating local success in frontend wizard:", err);
@@ -183,7 +193,12 @@ Looking forward to consulting soon.`;
         </div>
 
         {/* Main interactive Box */}
-        <div className="bg-white rounded-3xl shadow-xl p-8 sm:p-10 border border-[#DCE8CC] min-h-[480px] flex flex-col justify-between overflow-hidden">
+        <div
+          onFocus={markInteracted}
+          onChange={markInteracted}
+          className="bg-white rounded-3xl shadow-xl p-8 sm:p-10 border border-[#DCE8CC] min-h-[480px] flex flex-col justify-between overflow-hidden relative"
+        >
+          <SpamHoneypot value={honeypot} onChange={setHoneypot} />
           <AnimatePresence mode="wait">
             {currentStep === "details" && (
               <motion.div

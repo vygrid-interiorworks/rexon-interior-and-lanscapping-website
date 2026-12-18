@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, Star, Quote, X, Leaf, MessageSquareHeart, ExternalLink } from "lucide-react";
 import { apiService } from "@/lib/api";
+import { useSpamGuard } from "@/lib/spamGuard";
+import SpamHoneypot from "@/components/ui/SpamHoneypot";
 
 interface ReviewItem {
   _id?: string;
@@ -21,6 +23,7 @@ export default function TestimonialsSlider() {
   const [formOpen, setFormOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const { honeypot, setHoneypot, markInteracted, resetGuard, getSpamMeta } = useSpamGuard();
   const [categories] = useState<string[]>([
     "Interior Design",
     "Landscaping",
@@ -86,8 +89,14 @@ export default function TestimonialsSlider() {
         projectType: form.category === "Landscaping" || form.category === "Garden Design" ? "Landscaping" : "Interior",
         text: form.text.trim(),
         comment: form.text.trim(),
+        ...getSpamMeta(),
       };
       const created = await apiService.submitTestimonial(payload);
+      resetGuard();
+      if ((created as any)?.filtered) {
+        setSubmitted(true);
+        return;
+      }
       
       const newReview: ReviewItem = {
         _id: created._id || `temp-${Date.now()}`,
@@ -380,7 +389,13 @@ export default function TestimonialsSlider() {
                     <p className="text-xs text-[#58595B] mt-1">We value your honest feedback and design experience.</p>
                   </div>
 
-                  <form onSubmit={handleSubmitReview} className="space-y-4">
+                  <form
+                    onSubmit={handleSubmitReview}
+                    onFocus={markInteracted}
+                    onChange={markInteracted}
+                    className="space-y-4 relative"
+                  >
+                    <SpamHoneypot value={honeypot} onChange={setHoneypot} />
                     <div>
                       <label className="block text-xs font-semibold text-[#2B2C2E] uppercase tracking-wider mb-1.5 font-sans">
                         Your Name *

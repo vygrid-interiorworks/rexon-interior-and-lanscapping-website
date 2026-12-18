@@ -1,4 +1,5 @@
 import { db } from "./firebase";
+import { evaluateLeadSpam, stripSpamMeta } from "./spamGuard";
 import {
   collection,
   getDocs,
@@ -659,9 +660,15 @@ export const apiService = {
   },
 
   submitTestimonial: async (testimonial: any) => {
+    const check = evaluateLeadSpam(testimonial, "review");
+    if (check.isSpam) {
+      return { _id: "filtered", ...stripSpamMeta(testimonial), filtered: true };
+    }
+
+    const clean = stripSpamMeta(testimonial);
     const payload = {
-      ...testimonial,
-      rating: Number(testimonial.rating) || 5,
+      ...clean,
+      rating: Number(clean.rating) || 5,
       createdAt: serverTimestamp(),
     };
     const ref = await addDoc(collection(db, "testimonials"), payload);
@@ -715,12 +722,18 @@ export const apiService = {
   },
 
   submitEnquiry: async (enquiry: any) => {
+    const check = evaluateLeadSpam(enquiry, "enquiry");
+    const clean = stripSpamMeta(enquiry);
+    if (check.isSpam) {
+      return { _id: "filtered", ...clean, status: "Filtered", filtered: true };
+    }
+
     const ref = await addDoc(collection(db, "enquiries"), {
-      ...enquiry,
+      ...clean,
       status: "New",
       createdAt: serverTimestamp(),
     });
-    return { _id: ref.id, ...enquiry, status: "New" };
+    return { _id: ref.id, ...clean, status: "New" };
   },
 
   updateEnquiryStatus: async (id: string, status: string) => {

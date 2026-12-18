@@ -483,21 +483,29 @@ export const apiService = {
         }
       ];
 
-        const batch = writeBatch(db);
-        for (const item of defaultServicesList) {
-          batch.set(
-            doc(db, "services", item.id),
-            {
-              ...item,
-              createdAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
-        await batch.commit();
+        try {
+          const batch = writeBatch(db);
+          for (const item of defaultServicesList) {
+            batch.set(
+              doc(db, "services", item.id),
+              {
+                ...item,
+                createdAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          }
+          await batch.commit();
 
-        const freshSnap = await getDocs(collection(db, "services"));
-        return freshSnap.docs.map((d) => serializeDoc(d.id, d.data()));
+          const freshSnap = await getDocs(collection(db, "services"));
+          if (!freshSnap.empty) {
+            return freshSnap.docs.map((d) => serializeDoc(d.id, d.data()));
+          }
+        } catch (seedErr) {
+          console.warn("Could not seed default services to Firestore, using local defaults:", seedErr);
+        }
+
+        return defaultServicesList.map((item) => ({ _id: item.id, ...item }));
       } catch (err) {
         console.error("Error in getServices:", err);
         return [];

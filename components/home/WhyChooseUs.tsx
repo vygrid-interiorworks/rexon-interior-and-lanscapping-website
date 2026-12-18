@@ -81,10 +81,10 @@ export default function WhyChooseUs() {
         
         {/* Section Header */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.6 }}
           className="text-center max-w-2xl mx-auto mb-8 sm:mb-10"
         >
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-2">
@@ -111,7 +111,7 @@ export default function WhyChooseUs() {
           variants={containerVariants}
           initial="hidden"
           whileInView="show"
-          viewport={{ once: true, margin: "-60px" }}
+          viewport={{ once: true, amount: "some" }}
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6"
         >
           {reasons.map((reason) => {

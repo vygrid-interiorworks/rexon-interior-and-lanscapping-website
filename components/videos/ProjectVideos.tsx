@@ -101,7 +101,7 @@ export function HighlightedHomeVideo({ video }: { video: VideoItem | null }) {
       ref={containerRef}
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.6 }}
       className="mb-14 rounded-3xl overflow-hidden bg-[#1D1F21] border border-[#DCE8CC] shadow-xl"
     >

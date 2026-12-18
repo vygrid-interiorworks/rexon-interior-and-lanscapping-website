@@ -109,9 +109,9 @@ export default function CompanyIntro() {
 
           {/* Left: Dual Overlapping Images + Accent Blob */}
           <motion.div
-            initial={{ opacity: 0, x: -50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-100px" }}
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
             transition={{ duration: 0.8 }}
             className="relative"
           >
@@ -134,9 +134,9 @@ export default function CompanyIntro() {
 
           {/* Right: Content */}
           <motion.div
-            initial={{ opacity: 0, x: 50 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-100px" }}
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
             transition={{ duration: 0.8 }}
             className="lg:pl-4"
           >
@@ -160,7 +160,7 @@ export default function CompanyIntro() {
                     key={i}
                     initial={{ opacity: 0, x: 20 }}
                     whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
+                    viewport={{ once: true, amount: "some" }}
                     transition={{ delay: i * 0.1, duration: 0.5 }}
                     className="flex items-start gap-3"
                   >

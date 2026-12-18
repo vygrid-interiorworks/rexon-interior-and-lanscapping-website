@@ -59,53 +59,53 @@ function getImgFallback(tag?: string) {
   return FALLBACK_IMGS.interiors;
 }
 
-const containerVariants = {
-  hidden: {},
-  show: {
-    transition: { staggerChildren: 0.1 },
-  },
-};
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 35, scale: 0.96 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.6, ease: "easeOut" as const } },
-};
+function normalizeServiceCard(s: any) {
+  const rawImg = (s.img || s.image || "").trim();
+  const safeImg = rawImg && !rawImg.startsWith("blob:") ? rawImg : getImgFallback(s.tag);
+  return {
+    ...s,
+    title: s.title || s.name || "Service",
+    desc: s.desc || s.description || "",
+    icon: s.icon || "Sofa",
+    slug: s.slug || (s.title || s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    color: s.color || "#7CB342",
+    tag: s.tag || "Interiors",
+    img: safeImg,
+    showOnHome: s.showOnHome !== false,
+  };
+}
 
 export default function ServicesGrid() {
   const [services, setServices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     const loadServicesData = async () => {
       try {
         const fetched = await apiService.getServices();
-        if (fetched && Array.isArray(fetched)) {
-          const normalized = fetched.map((s: any) => {
-            const rawImg = (s.img || s.image || "").trim();
-            const safeImg = rawImg && !rawImg.startsWith("blob:") ? rawImg : getImgFallback(s.tag);
-            return {
-              ...s,
-              title: s.title || s.name || "Service",
-              desc: s.desc || s.description || "",
-              icon: s.icon || "Sofa",
-              slug: s.slug || (s.title || s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-              color: s.color || "#7CB342",
-              tag: s.tag || "Interiors",
-              img: safeImg,
-              showOnHome: s.showOnHome !== false,
-            };
-          });
-          
+        if (!active) return;
+
+        if (fetched && Array.isArray(fetched) && fetched.length > 0) {
+          const normalized = fetched.map(normalizeServiceCard);
           const homeEnabled = normalized.filter((s: any) => s.showOnHome !== false);
           setServices(homeEnabled.length > 0 ? homeEnabled : normalized);
         } else {
-          setServices([]);
+          setServices(defaultServices.map(normalizeServiceCard));
         }
       } catch (err) {
         console.error("Failed to load services for grid:", err);
-        setServices([]);
+        if (active) {
+          setServices(defaultServices.map(normalizeServiceCard));
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     };
     loadServicesData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Determine optimal responsive grid class based on service count
@@ -125,10 +125,10 @@ export default function ServicesGrid() {
         
         {/* Section Header */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.6 }}
           className="text-center max-w-2xl mx-auto mb-7 sm:mb-9"
         >
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-2">
@@ -151,25 +151,37 @@ export default function ServicesGrid() {
         </motion.div>
 
         {/* Dynamic Responsive Feature Grid */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: "-60px" }}
-          className={`grid gap-5 sm:gap-6 items-stretch ${getGridColsClass()}`}
-        >
-          {services.map((service, index) => {
-            const Icon = iconMap[service.icon] || Sofa;
-            const formattedIndex = (index + 1).toString().padStart(2, "0");
-
-            return (
-              <motion.div
-                key={service.slug || service.id || index}
-                variants={cardVariants}
-                whileHover={{ y: -6 }}
-                transition={{ duration: 0.3, ease: "easeOut" }}
-                className="group bg-white rounded-[22px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative h-full"
+        {loading && services.length === 0 ? (
+          <div className="grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto">
+            {[0, 1, 2].map((skeletonIdx) => (
+              <div
+                key={skeletonIdx}
+                className="bg-white rounded-[22px] border border-[#DCE8CC] overflow-hidden shadow-sm animate-pulse"
               >
+                <div className="aspect-[16/9] w-full bg-[#DCE8CC]/40" />
+                <div className="p-5 space-y-3">
+                  <div className="h-5 w-2/3 bg-[#DCE8CC]/50 rounded-full" />
+                  <div className="h-3.5 w-full bg-gray-200/70 rounded-full" />
+                  <div className="h-3.5 w-4/5 bg-gray-200/70 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className={`grid gap-5 sm:gap-6 items-stretch ${getGridColsClass()}`}>
+            {services.map((service, index) => {
+              const Icon = iconMap[service.icon] || Sofa;
+              const formattedIndex = (index + 1).toString().padStart(2, "0");
+
+              return (
+                <motion.div
+                  key={service.slug || service.id || service._id || index}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileHover={{ y: -6 }}
+                  transition={{ duration: 0.45, delay: Math.min(index * 0.06, 0.35), ease: "easeOut" }}
+                  className="group bg-white rounded-[22px] border border-[#DCE8CC] hover:border-[#7CB342]/60 cursor-pointer flex flex-col overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.03),0_12px_28px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(124,179,66,0.14),0_4px_12px_rgba(0,0,0,0.04)] transition-all duration-300 relative h-full"
+                >
                     {/* Top Image Block */}
                     <div className="relative aspect-[16/9] w-full overflow-hidden bg-gray-100 border-b border-[#DCE8CC]/50 shrink-0">
                       <img
@@ -233,16 +245,17 @@ export default function ServicesGrid() {
                       aria-label={`View ${service.title} details`}
                     />
               </motion.div>
-            );
-          })}
-        </motion.div>
+              );
+            })}
+          </div>
+        )}
 
         {/* View All Services Button */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.3, duration: 0.6 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.5 }}
           className="text-center mt-10"
         >
           <Link

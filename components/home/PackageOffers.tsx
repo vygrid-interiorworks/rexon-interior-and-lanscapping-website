@@ -185,10 +185,10 @@ export default function PackageOffers() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* ── Section Header ── */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.6 }}
           className="text-center max-w-2xl mx-auto mb-8"
         >
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-2">
@@ -213,9 +213,8 @@ export default function PackageOffers() {
         {/* ── Tab Selector Row ── */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 0.6, delay: 0.1 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
           className="flex flex-col sm:flex-row gap-4 mb-8"
           role="tablist"
           aria-label="Package selection"
@@ -230,10 +229,9 @@ export default function PackageOffers() {
                 aria-selected={isActive}
                 aria-controls={`panel-${pkg.id}`}
                 onClick={() => setActiveId(pkg.id)}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: Math.min(i * 0.08, 0.3) }}
                 whileHover={{ y: isActive ? 0 : -3 }}
                 className={`
                   group flex-1 relative rounded-2xl border-2 p-5 text-left transition-all duration-300 cursor-pointer focus:outline-none flex flex-col justify-between

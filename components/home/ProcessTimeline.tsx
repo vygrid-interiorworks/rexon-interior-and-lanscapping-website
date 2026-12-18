@@ -44,7 +44,7 @@ export default function ProcessTimeline() {
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
+          viewport={{ once: true, amount: "some" }}
           transition={{ duration: 0.7 }}
           className="text-center max-w-2xl mx-auto mb-8 sm:mb-10"
         >
@@ -80,7 +80,7 @@ export default function ProcessTimeline() {
                   key={step.step}
                   initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-60px" }}
+                  viewport={{ once: true, amount: "some" }}
                   transition={{ duration: 0.6, delay: i * 0.12 }}
                   className="flex flex-col items-center text-center relative"
                 >

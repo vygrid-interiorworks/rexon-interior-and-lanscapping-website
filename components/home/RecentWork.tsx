@@ -301,10 +301,10 @@ export default function RecentWork() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.6 }}
           className="text-center max-w-2xl mx-auto mb-8 sm:mb-10"
         >
           <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#7CB342] mb-2">
@@ -405,8 +405,8 @@ export default function RecentWork() {
         <motion.div
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.3 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ duration: 0.4 }}
           className="text-center mt-12"
         >
           <Link

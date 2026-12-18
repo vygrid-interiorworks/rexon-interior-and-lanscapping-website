@@ -107,9 +107,9 @@ export default function LeadCapture() {
           <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16">
             {/* Left copy */}
             <motion.div
-              initial={{ opacity: 0, x: -40 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.7 }}
               className="flex-1 text-center"
             >
@@ -133,9 +133,9 @@ export default function LeadCapture() {
 
             {/* Right form with full enquiry fields */}
             <motion.div
-              initial={{ opacity: 0, x: 40 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.7 }}
               className="flex-1 w-full max-w-md"
             >

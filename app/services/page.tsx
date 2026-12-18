@@ -146,10 +146,13 @@ function ServicesPageContent() {
             setActive(normalized[0].id);
           }
         } else {
-          setServicesList([]);
+          setServicesList(defaultServices);
+          setActive(defaultServices[0].id);
         }
       } catch (err) {
         console.error("Failed loading dynamic services for services page:", err);
+        setServicesList(defaultServices);
+        setActive(defaultServices[0].id);
       } finally {
         setLoading(false);
       }

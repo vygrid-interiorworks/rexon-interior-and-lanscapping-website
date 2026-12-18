@@ -24,7 +24,7 @@ export default function GalleryPreview() {
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
+          viewport={{ once: true, amount: "some" }}
           transition={{ duration: 0.7 }}
           className="text-center max-w-2xl mx-auto mb-8 sm:mb-10"
         >
@@ -46,7 +46,7 @@ export default function GalleryPreview() {
               key={item.id}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
+              viewport={{ once: true, amount: "some" }}
               transition={{ duration: 0.5, delay: i * 0.07 }}
               className="break-inside-avoid group relative rounded-t-[100px] rounded-b-[16px] overflow-hidden cursor-pointer shadow-md border-2 border-white bg-white"
               onClick={() => setLightbox({ src: item.src, alt: item.alt })}
